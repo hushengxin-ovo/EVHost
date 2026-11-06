@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Model checkpoints (large files - download via models/download_models.sh)
+models/*.pt
+models/*.pth
+models/*.json
+!models/README.md
+!models/download_models.sh
+
+# Outputs (generated at runtime)
+outputs/*
+!outputs/.gitkeep
+
+# Results (generated at runtime)
+results/*
+!results/.gitkeep
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Data - compact test assets and selected EVHost-generated outputs are tracked
+data/*
+!data/README.md
+!data/test_sequences.fasta
+!data/test_embeddings.npz
+!data/test_features.npz
+!data/test_metadata.csv
+!data/all_future_predictions.csv
+!data/sars_cov_2_predictions.csv

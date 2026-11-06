@@ -1,0 +1,47 @@
+# Changelog
+
+All notable changes to EVHost are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Changed
+
+- `data/sars_cov_2_predictions.csv` now contains EVHost(PU) scores for the curated 195-record sarbecovirus test set (95 positives + 100 clear-negative controls) instead of the earlier 205-record table; a `test_group` column replaces `Host`.
+- `data/all_future_predictions.csv` now contains the common comparable subset
+  (22,167 records; 9,630 positives) rather than the full 36,025-row candidate
+  pool. Values are unchanged for the retained records; one duplicated accession was
+  de-duplicated. Documentation was updated accordingly.
+
+### Fixed
+
+- `scripts/analysis/true_positive_unique_discovery.py` now collapses the deprecated
+  taxon label `Orthoflavivirus japonicum` onto `Japanese encephalitis virus` at every
+  species-matching site, matching the paper's Figure 2d/2f. Without it the open-source
+  analysis reported 210 species / 206 detected / 13 EVHost-unique instead of
+  **209 / 205 / 12**.
+
+- Declared `openpyxl`, `scipy`, and `seaborn` in `requirements.txt` and `pyproject.toml`; several comparison scripts import them at module load, so a fresh install could not run those scripts before this change.
+- `scripts/analysis/find_mislabeled_negatives.py` now writes its CSVs under `EVHOST_OUTPUT_ROOT` instead of `EVHOST_DATA_ROOT`, matching the documented output convention.
+- `scripts/analysis/compare_sarbecovirus_positive_clear_negative_models.py` resolved `REPO_ROOT` one directory too high and looked for the external reference tables directly under `data/`; it now uses `EVHOST_DATA_ROOT` / `EVHOST_OUTPUT_ROOT` and the subdirectories documented in `data/README.md`.
+- Updated the reported metrics in `README.md`, `MODEL_CARD.md`, and `models/README.md` to the paper's common comparable subset (22,167 records; 9,630 positives) and corrected the training-cohort counts, the split description, the figure reference, and the EVHost(BC) F1 ranking statement.
+- Documented the two bundled prediction tables accurately and added an "Analysis scripts and the common comparable subset" section to `data/README.md`.
+
+## [0.1.0] - 2026-11-06
+
+Initial release.
+
+### Added
+
+- Fusion classifier (`src/evhost/models/fusion.py`) combining a 1,920-dimensional Evo2 sequence embedding with genomic features (codon usage, dinucleotide composition, codon-pair bias, amino-acid composition, host adaptation, and zoonotic potential), with training scripts for the positive-unlabeled and binary-cross-entropy variants (`scripts/train/train_fusion_pu.py`, `scripts/train/train_fusion_binary.py`).
+- Public fusion-classifier checkpoint `evhost_best.pt` hosted on Hugging Face, with a published SHA-256 and the download script `models/download_models.sh`.
+- Command-line batch predictor `scripts/predict_host.py` with threshold, device, and batch-size options, exact and version-stripped sequence-ID matching, and CSV output (`human_probability`, `predicted_host`, `confidence`).
+- Feature and embedding extraction scripts: `scripts/features/extract_genomic_features.py` and `scripts/embeddings/extract_evo2_embeddings.py`.
+- Example workflow `examples/simple_prediction.py` and compact bundled test inputs (`data/test_sequences.fasta`, `data/test_embeddings.npz`, `data/test_features.npz`, `data/test_metadata.csv`).
+- Ablation scripts for embedding-only and BioMLP-only variants, plus analysis and future-prediction scripts for family-held-out, false-positive, and cross-model comparisons (`scripts/ablation/`, `scripts/analysis/`, `scripts/predict/`).
+- Smoke test suite `tests/test_smoke.py` and a GitHub Actions CI workflow that byte-compiles `src`, `scripts`, and `examples` and runs the smoke tests on a Python 3.10/3.11 matrix.
+- Documentation set: `README.md`, `MODEL_CARD.md`, `CITATION.md`, `DATA_LICENSES.md`, `CONTRIBUTING.md`, and the `data/`, `models/`, and `examples/` READMEs.
+
+[Unreleased]: https://github.com/Adorably/EVHost/compare/v0.1.0...HEAD
+[0.1.0]: Initial release
