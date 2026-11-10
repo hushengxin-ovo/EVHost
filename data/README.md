@@ -96,7 +96,7 @@ missing any compared model's score are excluded. This yields **22,167 records
 `scripts/analysis/plot_family_heldout_baselines_compare.py` redraws the
 family-held-out baseline comparison from its long-format metrics table, and
 `scripts/analysis/compare_cov2_models.py` supplies shared constants and plotting
-utilities for `compare_sarbecovirus_positive_clear_negative_models.py`.
+utilities for `compare_post2018_positive_clear_negative_models.py`.
 
 ## External analysis data
 
@@ -118,6 +118,8 @@ variable takes precedence.
 | `virushostdb.tsv` | Virus-Host DB lookup table | `external/vhdb/` |
 | `past.fasta` | Past sequence input | `bert_infect_dataset/` |
 | `future.fasta` | Future sequence input | `bert_infect_dataset/` |
+| `common_subset_v2.csv` | All-model common-subset score frame (all compared model scores non-null); negatives pool for the post-2018 comparison | `common_subset_analysis/` |
+| `post2018_species_table.csv` | Confirmed post-2018 human-emergence species groups; positives source for the post-2018 comparison and ablation panel | `common_subset_analysis/post2018_emergence_analysis/` |
 
 Comparison workflows may also read or create `all_future_predictions.csv`,
 `sars_cov_2_predictions.csv`, and `influenza_predictions.csv`. The bundled
@@ -144,7 +146,8 @@ Use the following variables for paths outside their defaults:
 
 Analysis-specific variables include `EVHOST_ALL_FUTURE_EXCEL`,
 `EVHOST_ALL_FUTURE_PU_RESULTS`, `EVHOST_METADATA`, `EVHOST_VHDB_TSV`,
-`EVHOST_SARBECO_OUTPUT_DIR`, `EVHOST_EMBEDDING_DIR`,
+`EVHOST_ALL_FUTURE_BINARY_RESULTS`, `EVHOST_POST2018_SPECIES_TABLE`,
+`EVHOST_POST2018_CANDIDATES`, `EVHOST_EMBEDDING_DIR`,
 `EVHOST_FEATURE_CACHE_DIR`, and `EVHOST_HELDOUT_OUTPUT_DIR`. Some analysis
 scripts require additional upstream research dependencies.
 

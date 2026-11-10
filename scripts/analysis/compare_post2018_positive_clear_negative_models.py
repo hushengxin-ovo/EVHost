@@ -1,20 +1,157 @@
-# Data provenance: all_future_data_compare.xlsx and 000_supplementary_table_2.txt are supplementary materials from the BERT-infect publication.
+# Data provenance: 000_supplementary_table_2.txt and 000_supplementary_table_4.txt
+# are supplementary materials from the BERT-infect publication.
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Compare sarbecovirus positives against clearly non-human future negatives.
+Compare confirmed post-2018 emerging-virus positives against clear negatives.
 
-This script builds a new evaluation set:
-  1. Positive samples: label=1 samples from the sarbecovirus/CoV2 comparison
-     data already used by compare_cov2_models.py.
-  2. Negative samples: 100 random future sequences from 000_supplementary_table_2.txt
-     whose species never has a human label in either past or future metadata,
-     and are found in VHDB without any human host signal.
+This script is the successor of the former
+``compare_sarbecovirus_positive_clear_negative_models.py`` (replaced by this
+file).  It differs from that legacy workflow in the source of the positive
+samples and in how the negative pool is intersected with the common
+comparable subset:
 
-The selected test set is saved, then evaluated with the same plotting and
-metric functions used by compare_cov2_models.py.
+  1. Positive samples: confirmed real-world post-2018 emergence species
+     groups, read from the upstream research table
+     ``post2018_species_table.csv`` (rows with ``truly_post_2018 == 'yes'``).
+     After the 2026-11 correction this is 5 groups (SARS-CoV-2, Beiji
+     nairovirus, Langya virus, Human circovirus 1, Quebec polyomavirus):
+     ``lungcat1`` is a TSPyV strain and ``Hupyv-zj-ibd1`` a JCPyV variant
+     (both removed), and Human hepatitis circovirus was merged into Human
+     circovirus 1 after sequence verification.
+  2. Negative samples: the legacy clear-negative species definition (species
+     with no human label anywhere in the BERT-infect metadata and no human
+     host record in Virus-Host DB), intersected with the ``label == 0`` rows
+     of ``common_subset_v2.csv`` (the common subset is built so that all 8
+     model score columns are non-NaN by construction).
+
+Positive-sample lineage
+-----------------------
+The confirmed post-2018 species-group list is read directly from the upstream
+``post2018_species_table.csv`` (``truly_post_2018 == 'yes'``).  Group members
+are expanded from the ``species_names_in_group`` column (semicolon separated)
+so that merged alias rows (Human hepatitis circovirus -> Human circovirus 1)
+are assigned to the correct group.  Species grouping follows the same
+pipeline as the upstream post-2018 analysis: metadata (table 2 + table 4) are
+mapped by ``virus_ID``/``base_id`` to ``Species``, canonicalized
+(``canonical_species_name``, which collapses the Japanese encephalitis virus
+taxon alias), and collapsed with ``derive_species_group``.  The expected
+positive count is 109 (95 + 10 + 1 + 2 + 1); the script asserts the actual
+count.
+
+Negative samples
+----------------
+The species-level clear-negative definition is the one used by the legacy
+workflow (every label of the species in the BERT-infect metadata is non-human
+with no missing labels, and VHDB reports no human host).  Candidates are then
+intersected with the ``label == 0`` rows of ``common_subset_v2.csv`` through
+the ``virus_ID``/``base_id`` matching chain.  When the VHDB file is not
+available the script falls back to the metadata-only definition and records
+that fact in the log.  Sampling uses the fixed seed ``RANDOM_SEED = 123`` and
+draws as many negatives as there are positives.
+
+Negative resampling replicates (--replicates R)
+------------------------------------------------
+R = 1 (default): identical to the legacy single run - negatives are drawn
+from the clear-negative pool (fully scored by construction) with
+``random_state = 123``, matched 1:1 to the positives, and the full figure set
+is produced.
+
+R > 1: the positive set stays fixed; the base artifacts (dataset CSVs + full
+figure set) still come from the seed-123 representative draw (identical to
+R = 1).  Additionally R independent negative draws are evaluated (draw r uses
+``random_state = 123 * 10000 + r``, r = 0..R-1).  Each replicate only computes
+AUC/AP/Accuracy/Precision/Recall/F1/FPR/FNR for the 7 compared models (no
+re-plotting) and produces ``metrics_replicates.csv`` (long table, R x 7
+rows), ``metrics_replicates_summary.csv`` (per-model mean/sd/95% CI, normal
+approximation mean +/- 1.96*sd/sqrt(R)), and
+``auroc_replicates_distribution.png/.pdf``.
+
+FPR/FNR convention
+------------------
+FPR and FNR are counted directly from the score columns at the shared 0.5
+decision threshold (FPR = FP/n_negative, FNR = FN/n_positive = 1 - recall).
+FPR cannot be back-derived from precision (precision is a 0/0 indeterminate
+form when TP = 0).  The R = 1 ``comparison_results.csv`` written by
+``compare_cov2_models.create_results_table`` is augmented with FPR/FNR
+columns by this script.  CSV model names always use the plain-text
+``cov2.MODEL_MAPPING`` display names (mathtext names only appear inside
+figures).
+
+Code reuse
+----------
+Shared cross-model evaluation and plotting utilities are imported from the
+sibling module ``compare_cov2_models.py``; metadata loading and species-group
+derivation helpers are loaded from ``novel_future_species_predictions.py``.
+The plotting/statistics functions of the legacy sarbecovirus script (60 mm
+figure monkeypatches, probability violin panel, editable subscript labels)
+are embedded in this file because that script was replaced by this one.
+Figure titles produced by the shared code have their "CoV2-related" prefix
+rewritten to "Post-2018 novel" at runtime, and the positive ``test_group``
+value is ``post2018_novel_positive``.  The legacy sarbecovirus results are
+never modified.
+
+Inputs
+------
+Under ``EVHOST_DATA_ROOT`` (default ``<repo>/data``; see ``data/README.md``):
+
+  - ``bert_infect_dataset/000_supplementary_table_2.txt`` (required,
+    external): BERT-infect main metadata; source of the clear-negative
+    species definition and of the species mapping.
+  - ``bert_infect_dataset/000_supplementary_table_4.txt`` (required,
+    external): BERT-infect SARS-CoV-2 metadata; second metadata source for
+    the species mapping.
+  - ``common_subset_analysis/common_subset_v2.csv`` (required, upstream
+    research product, not redistributed): the common comparable subset with
+    ``virus_ID``, ``base_id``, ``label``, ``true_label`` and the 8 model
+    score columns.
+  - ``common_subset_analysis/post2018_emergence_analysis/post2018_species_table.csv``
+    (required, upstream research product, not redistributed): post-2018
+    species table with ``Species_group``, ``species_names_in_group`` and
+    ``truly_post_2018`` columns.
+  - ``external/vhdb/virushostdb.tsv`` (optional, external): Virus-Host DB
+    lookup table; when absent the clear-negative definition falls back to
+    metadata only.
+
+Under ``EVHOST_OUTPUT_ROOT`` (default ``<repo>/outputs``):
+
+  - ``sarbecovirus_positive_clear_negative_comparison/comparison_results.csv``
+    (optional): legacy artifact produced by the former sarbecovirus workflow
+    that this script replaces.  It is no longer generated by any bundled
+    script; obtain it from a previous run of that legacy workflow.  When the
+    file is missing, only the post-2018 metrics are reported.
+
+Sibling modules (bundled): ``compare_cov2_models.py``,
+``novel_future_species_predictions.py``, ``find_mislabeled_negatives.py``.
+
+Outputs
+-------
+All artifacts are written to
+``{EVHOST_OUTPUT_ROOT}/post2018_positive_clear_negative_comparison/``:
+
+  - ``post2018_positive_clear_negative_test_set.csv`` and the two
+    ``selected_*_samples.csv`` selection tables
+    (R = 1 representative draw, seed 123).
+  - ``merged_model_predictions_debug.csv``,
+    ``clear_negative_future_candidate_metadata.csv``, and (when VHDB is
+    available) ``metadata_clear_negative_vhdb_host_lookup.csv``.
+  - Full figure set: ``metrics_comparison``, ``roc_curves``,
+    ``pr_curves``, ``probability_distributions`` (+ ``_stats.csv``),
+    ``score_gap_comparison``, ``calibration_curves``
+    (PNG + PDF, PDF/SVG text kept editable).
+  - ``comparison_results.csv`` (R = 1 model table, augmented with FPR/FNR).
+  - ``post2018_vs_sarbecovirus_metrics_comparison.csv`` (side-by-side
+    comparison with the legacy sarbecovirus workflow, when its artifact is
+    available).
+  - For ``--replicates R`` with R > 1: ``metrics_replicates.csv``
+    (R x 7 long table), ``metrics_replicates_summary.csv``, and
+    ``auroc_replicates_distribution.png/.pdf``.
 """
 
+import argparse
+import contextlib
+import importlib.util
+import io
 import os
 import sys
 from typing import Iterable, Optional, Set, Tuple
@@ -36,9 +173,9 @@ plt.rcParams['font.family'] = 'sans-serif'
 plt.rcParams['font.sans-serif'] = ['Arial', 'DejaVu Sans', 'Liberation Sans']
 plt.rcParams['svg.fonttype'] = 'none'
 
-EVALUATE_MODEL_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "evaluate_model"))
-if EVALUATE_MODEL_DIR not in sys.path:
-    sys.path.append(EVALUATE_MODEL_DIR)
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.append(HERE)
 
 from find_mislabeled_negatives import load_vhdb, lookup_host
 
@@ -61,25 +198,43 @@ plt.rcParams['pdf.fonttype'] = 42
 
 
 # ================= Configuration =================
-COV2_EXCEL_PATH = cov2.EXCEL_PATH
-SARBECO_PU_RESULTS_PATH = cov2.OUR_RESULTS_PATH
-SARS_META_PATH = cov2.SARS_META_PATH
-
+# Defaults follow the layout documented in data/README.md: external inputs
+# under EVHOST_DATA_ROOT, generated outputs under EVHOST_OUTPUT_ROOT.
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 CONFIG = {
     "data_root": os.environ.get("EVHOST_DATA_ROOT", os.path.join(REPO_ROOT, "data")),
     "output_root": os.environ.get("EVHOST_OUTPUT_ROOT", os.path.join(REPO_ROOT, "outputs")),
 }
 DATA_DIR = CONFIG["data_root"]
-# The released result table is bundled; the reference inputs follow the
-# EVHOST_DATA_ROOT layout documented in data/README.md.
-ALL_FUTURE_PU_RESULTS_PATH = os.path.join(DATA_DIR, "all_future_predictions.csv")
-ALL_FUTURE_EXCEL_PATH = os.path.join(DATA_DIR, "bert_infect_dataset/all_future_data_compare.xlsx")
-METADATA_PATH = os.path.join(DATA_DIR, "bert_infect_dataset/000_supplementary_table_2.txt")
-VHDB_TSV = os.path.join(DATA_DIR, "external/vhdb/virushostdb.tsv")
-OUTPUT_DIR = os.path.join(CONFIG["output_root"], "sarbecovirus_positive_clear_negative_comparison")
 
-NEGATIVE_SAMPLE_SIZE = 100
+# BERT-infect supplementary metadata (external inputs, see data/README.md).
+METADATA_PATH = os.path.join(DATA_DIR, "bert_infect_dataset/000_supplementary_table_2.txt")
+SARS_META_TABLE4_PATH = os.path.join(DATA_DIR, "bert_infect_dataset/000_supplementary_table_4.txt")
+METADATA_SOURCES = [
+    ("main", METADATA_PATH),
+    ("sars", SARS_META_TABLE4_PATH),
+]
+VHDB_TSV = os.path.join(DATA_DIR, "external/vhdb/virushostdb.tsv")
+
+# Upstream research products (not redistributed with this repository).
+COMMON_SUBSET_CSV = os.path.join(DATA_DIR, "common_subset_analysis/common_subset_v2.csv")
+SPECIES_TABLE_CSV = os.path.join(
+    DATA_DIR, "common_subset_analysis/post2018_emergence_analysis/post2018_species_table.csv"
+)
+
+# Optional legacy artifact of the former sarbecovirus workflow that this
+# script replaces; produced by a previous run of that workflow, not by any
+# bundled script.
+LEGACY_SARBECO_RESULTS_CSV = os.path.join(
+    CONFIG["output_root"], "sarbecovirus_positive_clear_negative_comparison", "comparison_results.csv"
+)
+
+# Sibling analysis module providing metadata loading and species-group
+# derivation helpers (loaded lazily to keep import-time side effects local).
+NOVEL_SCRIPT = os.path.join(HERE, "novel_future_species_predictions.py")
+
+OUTPUT_DIR = os.path.join(CONFIG["output_root"], "post2018_positive_clear_negative_comparison")
+
 RANDOM_SEED = 123
 PAST_YEAR_END = 2017
 HUMAN_TERMS = ("human", "homo sapiens")
@@ -94,6 +249,8 @@ BOXPLOT_LABEL_ROTATION = 55
 BOXPLOT_LABEL_Y = -0.18
 BOXPLOT_BOTTOM_MARGIN = 0.30
 
+# Compared model set (7 models), identical to the legacy workflow; the
+# zero-NaN check below covers all 8 score columns.
 MODEL_COLUMNS = [
     "dnabert",
     "vibe",
@@ -103,6 +260,43 @@ MODEL_COLUMNS = [
     "kNN",
     "BioMLP_Fusion",
 ]
+ALL_SCORE_COLUMNS = [
+    "dnabert", "vibe", "deepac", "zoonotic_rank",
+    "blast", "kNN", "BioMLP_Fusion", "BioMLP_Binary",
+]
+
+EXPECTED_POSITIVE_GROUPS = {
+    "SARS-CoV-2", "Beiji nairovirus", "Langya virus",
+    "Human circovirus 1", "Quebec polyomavirus",
+}
+EXPECTED_POSITIVE_COUNT = 109  # 95+10+1+2 (HCirV-1 incl. merged HHCV) +1
+
+
+def _load_module(name: str, path: str):
+    """Import a sibling script by file path without triggering its main()."""
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def canonical_species_name(species: object) -> str:
+    """Canonicalize species names for cross-table matching.
+
+    This mirrors the species canonicalization used by
+    ``scripts/analysis/true_positive_unique_discovery.py`` upstream: one
+    species is recorded under two names in the source metadata (the
+    deprecated Japanese encephalitis virus taxon label), and influenza A
+    subtype strings are collapsed onto their display name.
+    """
+    text = str(species).strip()
+    if not text or text == "nan":
+        return ""
+    if text.lower().startswith("influenza a virus"):
+        return "Influenza A virus"
+    species_aliases = {"Orthoflavivirus japonicum": "Japanese encephalitis virus"}
+    return species_aliases.get(text, text)
 
 
 def configure_fixed_plot_width() -> None:
@@ -461,90 +655,430 @@ def build_clear_negative_candidates(metadata_df: pd.DataFrame, vhdb_indexes: Tup
     return candidates
 
 
-def load_sarbecovirus_positive_pool() -> pd.DataFrame:
-    excel_df = cov2.load_excel_results(COV2_EXCEL_PATH)
-    our_df = cov2.load_our_results(SARBECO_PU_RESULTS_PATH)
-    meta_df = cov2.load_metadata(SARS_META_PATH)
-    if excel_df is None or our_df is None or meta_df is None:
-        raise RuntimeError("Failed to load sarbecovirus positive source data.")
+def metadata_only_clear_negative_candidates(metadata_df: pd.DataFrame) -> pd.DataFrame:
+    """Fallback clear-negative selection when the VHDB file is unavailable.
 
-    merged = cov2.merge_results(excel_df, our_df, meta_df)
-    merged["label"] = pd.to_numeric(merged["label"], errors="coerce")
-    positives = merged[merged["label"] == 1].copy()
-    positives["test_group"] = "sarbecovirus_positive"
-    print("\n[POSITIVE] Sarbecovirus positive samples")
-    print(f"  Positive samples with merged model predictions: {len(positives)}")
+    Uses the metadata-only criterion of the legacy definition: every label of
+    the species in the metadata is non-human and no label is missing.
+    """
+    species_col = first_existing_column(
+        metadata_df, ["Species", "species", "Organism_Name", "organism_name", "name"])
+    df = metadata_df.copy()
+    df["_species_norm"] = df[species_col].astype(str).str.strip()
+    df["_human_label"] = derive_human_label(df)
+    df["_is_future"] = future_mask_from_metadata(df)
+
+    valid_species = (df["_species_norm"].notna() & (df["_species_norm"] != "")
+                     & (df["_species_norm"].str.lower() != "nan"))
+    species_groups = df.loc[valid_species].groupby("_species_norm")["_human_label"]
+    has_human = species_groups.max()
+    has_unknown = species_groups.apply(lambda values: values.isna().any())
+    clear_species = set(has_human[(has_human == 0) & (~has_unknown)].index)
+
+    candidates = df[df["_is_future"] & df["_species_norm"].isin(clear_species)
+                    & (df["_human_label"] == 0)].copy()
+    id_col = first_existing_column(
+        candidates, ["ID", "Accession", "accession", "virus_ID", "refseq.id"])
+    if id_col is not None:
+        candidates["_base_id"] = base_id_series(candidates[id_col])
+        candidates = candidates.drop_duplicates("_base_id", keep="first")
+    print("\n[NEGATIVE] Metadata-only clear non-human species selection "
+          "(VHDB unavailable, fallback)")
+    print(f"  Species with no human labels across metadata: {len(clear_species)}")
+    print(f"  Future candidate sequences: {len(candidates)}")
+    return candidates
+
+
+def load_truly_post2018_groups():
+    """Read the confirmed post-2018 emergence species groups (traceable lineage).
+
+    Returns ``(groups, member_map)``: ``member_map`` maps each group to the
+    set of member species names expanded from ``species_names_in_group``
+    (semicolon separated) plus the group name itself, so that alias rows
+    merged after sequence verification (Human hepatitis circovirus ->
+    Human circovirus 1) are assigned to the correct group during positive
+    matching.
+    """
+    table = pd.read_csv(SPECIES_TABLE_CSV)
+    yes = table[table["truly_post_2018"] == "yes"]
+    groups = sorted(yes["Species_group"].tolist())
+    member_map = {}
+    for _, row in yes.iterrows():
+        members = {m.strip() for m in str(row["species_names_in_group"]).split(";")
+                   if m.strip() and m.strip().lower() != "nan"}
+        members.add(row["Species_group"])
+        member_map[row["Species_group"]] = members
+    print(f"[POSITIVE] truly_post_2018=='yes' groups from {SPECIES_TABLE_CSV}: {len(groups)}")
+    for group in groups:
+        print(f"    - {group}  (members: {sorted(member_map[group])})")
+    missing = EXPECTED_POSITIVE_GROUPS - set(groups)
+    if missing:
+        raise ValueError(f"Species table missing expected post-2018 groups: {missing}")
+    return groups, member_map
+
+
+def build_common_species_groups() -> pd.DataFrame:
+    """Annotate each common_subset_v2.csv row with its species group.
+
+    Uses the same species pipeline as the upstream post-2018 analysis:
+    metadata (tables 2 + 4) are mapped by virus_ID/base_id to Species, then
+    canonicalized and collapsed with ``derive_species_group``.
+    """
+    novel = _load_module("evhost_analysis_novel_future_species_predictions", NOVEL_SCRIPT)
+
+    tables = []
+    for source_name, path in METADATA_SOURCES:
+        table = novel.load_one_metadata_table(source_name, path)
+        if len(table) > 0:
+            tables.append(table)
+    if not tables:
+        raise FileNotFoundError("No metadata tables could be loaded.")
+    meta = pd.concat(tables, ignore_index=True, sort=False)
+
+    id2sp = {}
+    for _, row in meta.iterrows():
+        sp = row.get("Species")
+        if not isinstance(sp, str) or not sp or sp == "nan":
+            continue
+        for key in (row.get("ID"), row.get("base_id")):
+            if isinstance(key, str) and key and key != "nan":
+                id2sp.setdefault(key, sp)
+
+    df = pd.read_csv(COMMON_SUBSET_CSV)
+    df["ID"] = df["virus_ID"].astype(str).str.strip()
+    sp = df["ID"].map(id2sp)
+    sp = sp.fillna(df["base_id"].astype(str).map(id2sp))
+    sp = sp.astype(str).str.strip()
+    sp = sp.mask(sp.isin(["", "nan", "None"]))
+    df["Species_canon"] = sp.map(
+        lambda v: canonical_species_name(v) if isinstance(v, str) else v)
+    df["Species_group"] = df["Species_canon"].map(
+        lambda v: novel.derive_species_group(v) if isinstance(v, str) else "")
+    df["label"] = pd.to_numeric(df["label"], errors="coerce")
+    print(f"[LOAD] common_subset_v2 with species groups: {len(df)} rows, "
+          f"{int((df['label'] == 1).sum())} positives")
+    return df
+
+
+def load_post2018_positive_pool(common_df: pd.DataFrame, groups: list,
+                                member_map: dict) -> pd.DataFrame:
+    """Select positives by member names expanded from species_names_in_group.
+
+    Merged alias rows (for example HHCV rows merged into Human circovirus 1)
+    are assigned to their host group through the expanded member map.
+    """
+    sp2group = {}
+    for group in groups:
+        for member in member_map[group]:
+            sp2group[member] = group
+    positives = common_df[
+        (common_df["label"] == 1)
+        & (common_df["Species_canon"].isin(sp2group))].copy()
+    positives["test_group"] = "post2018_novel_positive"
+    positives["positive_species_group"] = positives["Species_canon"].map(sp2group)
+    print(f"\n[POSITIVE] Post-2018 novel positive samples: {len(positives)} "
+          f"(expected {EXPECTED_POSITIVE_COUNT} = 95+10+1+2+1)")
+    if len(positives) != EXPECTED_POSITIVE_COUNT:
+        raise AssertionError(
+            f"positive count {len(positives)} != expected {EXPECTED_POSITIVE_COUNT}")
+    composition = (positives.groupby("positive_species_group")["label"]
+                   .size().sort_values(ascending=False))
+    print("  per-species-group composition:")
+    for name, count in composition.items():
+        print(f"    {name}: {count}")
+    if set(composition.index) != set(groups):
+        raise AssertionError(
+            f"positive groups {sorted(composition.index)} != {groups}")
     return positives
 
 
-def load_clear_negative_pool(clear_negative_candidates: pd.DataFrame) -> pd.DataFrame:
-    excel_df = cov2.load_excel_results(ALL_FUTURE_EXCEL_PATH)
-    our_df = cov2.load_our_results(ALL_FUTURE_PU_RESULTS_PATH)
-    meta_df = cov2.load_metadata(METADATA_PATH)
-    if excel_df is None or our_df is None or meta_df is None:
-        raise RuntimeError("Failed to load all-future negative source data.")
+def load_clear_negative_pool_from_common(common_df: pd.DataFrame,
+                                         candidates: pd.DataFrame) -> pd.DataFrame:
+    """Intersect clear-negative candidates with common_subset_v2 label==0 rows.
 
-    merged = cov2.merge_results(excel_df, our_df, meta_df)
-    candidate_ids, candidate_base_ids = id_sets_from_metadata(clear_negative_candidates)
-    mask = row_matches_ids(merged, candidate_ids, candidate_base_ids)
-    negative_pool = merged[mask].copy()
-    negative_pool["label"] = 0
-    if "true_label" in negative_pool.columns:
-        negative_pool["true_label_original"] = negative_pool["true_label"]
-        negative_pool["true_label"] = 0
-    negative_pool["test_group"] = "clear_negative_future"
-
-    if "base_id" in negative_pool.columns:
-        negative_pool = negative_pool.drop_duplicates("base_id", keep="first")
-
-    print("\n[NEGATIVE] Clear non-human future samples with predictions")
-    print(f"  Matched future negative candidates: {len(negative_pool)}")
-    return negative_pool
+    The common subset is built so that all 8 model score columns are non-NaN
+    by construction, so no extra per-model filtering is needed here.
+    """
+    candidate_ids, candidate_base_ids = id_sets_from_metadata(candidates)
+    mask = row_matches_ids(common_df, candidate_ids, candidate_base_ids)
+    pool = common_df[mask & (common_df["label"] == 0)].copy()
+    pool["label"] = 0
+    pool["true_label_original"] = pool["true_label"]
+    pool["true_label"] = 0
+    pool["test_group"] = "clear_negative_future"
+    pool = pool.drop_duplicates("base_id", keep="first")
+    print("\n[NEGATIVE] Clear non-human candidates inside common subset v2")
+    print(f"  Negative pool (label==0, fully scored by construction): {len(pool)}")
+    return pool
 
 
-def sample_negatives(negative_pool: pd.DataFrame) -> pd.DataFrame:
-    # Only keep candidates for which every compared model produced a score, so
-    # the box/violin distributions and the p values are computed on the same
-    # n=100 records for all models.
-    scored = negative_pool.copy()
-    for _col in MODEL_COLUMNS:
-        if _col in scored.columns:
-            scored = scored[pd.to_numeric(scored[_col], errors="coerce").notna()]
-    print(
-        f"\n[NEGATIVE] Candidates with every model scored: {len(scored)}/{len(negative_pool)}"
-    )
-    if len(scored) < NEGATIVE_SAMPLE_SIZE:
-        print(
-            f"  [WARNING] Only {len(scored)} fully scored clear negatives available; "
-            f"using all instead of {NEGATIVE_SAMPLE_SIZE}."
-        )
-        return scored.copy()
-    return scored.sample(n=NEGATIVE_SAMPLE_SIZE, random_state=RANDOM_SEED).copy()
+def sample_negatives(negative_pool: pd.DataFrame, n: int, seed: int) -> pd.DataFrame:
+    """Draw n negatives with a fixed seed, or the whole pool if it is smaller."""
+    if len(negative_pool) < n:
+        print(f"  [WARNING] negative pool {len(negative_pool)} < positives {n}; "
+              "using the whole pool.")
+        return negative_pool.copy()
+    sampled = negative_pool.sample(n=n, random_state=seed).copy()
+    print(f"  Sampled negatives: {len(sampled)} (random_state={seed}) == positives {n}")
+    return sampled
 
 
-def save_selected_dataset(test_df: pd.DataFrame, positives: pd.DataFrame, negatives: pd.DataFrame) -> None:
+def install_post2018_title_patch():
+    """Rewrite 'CoV2-related' to 'Post-2018 novel' in reused figure titles.
+
+    Must be installed before ``configure_fixed_plot_width()`` so the
+    monkeypatches of that function wrap the already-patched methods.
+    """
+    original_set_title = Axes.set_title
+    original_fig_suptitle = Figure.suptitle
+    original_plt_suptitle = plt.suptitle
+
+    def _patch(text):
+        return text.replace("CoV2-related", "Post-2018 novel") if isinstance(text, str) else text
+
+    def patched_set_title(ax, label, *args, **kwargs):
+        return original_set_title(ax, _patch(label), *args, **kwargs)
+
+    def patched_fig_suptitle(self, t, *args, **kwargs):
+        return original_fig_suptitle(self, _patch(t), *args, **kwargs)
+
+    def patched_plt_suptitle(t, *args, **kwargs):
+        return original_plt_suptitle(_patch(t), *args, **kwargs)
+
+    Axes.set_title = patched_set_title
+    Figure.suptitle = patched_fig_suptitle
+    plt.suptitle = patched_plt_suptitle
+
+
+def save_selected_dataset(test_df: pd.DataFrame, positives: pd.DataFrame,
+                          negatives: pd.DataFrame) -> None:
     os.makedirs(OUTPUT_DIR, exist_ok=True)
-    test_path = os.path.join(OUTPUT_DIR, "sarbecovirus_positive_clear_negative_test_set.csv")
-    pos_path = os.path.join(OUTPUT_DIR, "selected_sarbecovirus_positive_samples.csv")
+    test_path = os.path.join(OUTPUT_DIR, "post2018_positive_clear_negative_test_set.csv")
+    pos_path = os.path.join(OUTPUT_DIR, "selected_post2018_novel_positive_samples.csv")
     neg_path = os.path.join(OUTPUT_DIR, "selected_clear_negative_future_samples.csv")
     debug_path = os.path.join(OUTPUT_DIR, "merged_model_predictions_debug.csv")
-
     test_df.to_csv(test_path, index=False)
     positives.to_csv(pos_path, index=False)
     negatives.to_csv(neg_path, index=False)
-
-    debug_cols = []
-    for col in ["test_group", "virus_ID", "ID", "refseq.id", "base_id", "label", "true_label"]:
-        if col in test_df.columns and col not in debug_cols:
-            debug_cols.append(col)
-    debug_cols.extend([col for col in MODEL_COLUMNS if col in test_df.columns])
+    debug_cols = [c for c in ["test_group", "virus_ID", "ID", "refseq.id", "base_id",
+                              "label", "true_label", "Species_group",
+                              "positive_species_group"]
+                  if c in test_df.columns]
+    debug_cols += [c for c in ALL_SCORE_COLUMNS if c in test_df.columns]
     test_df[debug_cols].to_csv(debug_path, index=False)
-
     print("\n[SAVE] Selected evaluation dataset")
-    print(f"  Full test set: {test_path}")
-    print(f"  Positives: {pos_path}")
-    print(f"  Negatives: {neg_path}")
-    print(f"  Debug predictions: {debug_path}")
+    for path in (test_path, pos_path, neg_path, debug_path):
+        print(f"  Saved: {path}")
+
+
+def compare_with_sarbecovirus(results, model_columns) -> pd.DataFrame:
+    """Side-by-side comparison with the legacy sarbecovirus workflow results.
+
+    The legacy ``comparison_results.csv`` is an artifact of the former
+    workflow this script replaces; when it is not present locally, only the
+    post-2018 metrics are reported.
+    """
+    rows = []
+    for col in model_columns:
+        if col in results:
+            rows.append({"model": cov2.MODEL_MAPPING.get(col, col),
+                         "AUC_post2018": results[col]["auc"],
+                         "AP_post2018": results[col]["ap"],
+                         "F1_post2018": results[col]["f1"]})
+    new_tbl = pd.DataFrame(rows)
+    if os.path.exists(LEGACY_SARBECO_RESULTS_CSV):
+        old = pd.read_csv(LEGACY_SARBECO_RESULTS_CSV)
+        old = old.rename(columns={"AUC": "AUC_sarbecovirus", "AP": "AP_sarbecovirus",
+                                  "F1": "F1_sarbecovirus"})
+        merged = new_tbl.merge(
+            old[["Model", "AUC_sarbecovirus", "AP_sarbecovirus", "F1_sarbecovirus"]],
+            left_on="model", right_on="Model", how="left").drop(columns=["Model"])
+    else:
+        print("  [NOTE] legacy sarbecovirus comparison_results.csv not found locally; "
+              "reporting post2018 metrics only.")
+        merged = new_tbl
+    merged = merged.sort_values("AUC_post2018", ascending=False)
+    out_path = os.path.join(OUTPUT_DIR, "post2018_vs_sarbecovirus_metrics_comparison.csv")
+    merged.to_csv(out_path, index=False)
+    print("\n[COMPARE] post2018 novel positives vs original sarbecovirus positives "
+          "(clear-negative background, per-model metrics)")
+    print(merged.to_string(index=False))
+    print(f"  Saved: {out_path}")
+    return merged
+
+
+def compute_fpr_fnr(test_df: pd.DataFrame, model_columns: list,
+                    threshold: float = 0.5) -> dict:
+    """Compute FPR = FP/n_negative and FNR = FN/n_positive (= 1 - recall).
+
+    FPR cannot be back-derived from precision (precision is a 0/0
+    indeterminate form when TP = 0), so predictions are counted directly from
+    the score columns at each model's shared decision threshold
+    (``cov2.THRESHOLD`` = 0.5).
+    """
+    y_true_all = pd.to_numeric(test_df["label"], errors="coerce").to_numpy(dtype=float)
+    out = {}
+    for col in model_columns:
+        y_prob = pd.to_numeric(test_df[col], errors="coerce").to_numpy(dtype=float)
+        valid = np.isfinite(y_true_all) & np.isfinite(y_prob)
+        yt, yp = y_true_all[valid], y_prob[valid]
+        pred = (yp >= threshold).astype(int)
+        n_pos = int((yt == 1).sum())
+        n_neg = int((yt == 0).sum())
+        tp = int(((pred == 1) & (yt == 1)).sum())
+        fp = int(((pred == 1) & (yt == 0)).sum())
+        fn = int(((pred == 0) & (yt == 1)).sum())
+        out[col] = {"fpr": fp / n_neg if n_neg else np.nan,
+                    "fnr": fn / n_pos if n_pos else np.nan,
+                    "tp": tp, "fp": fp, "fn": fn,
+                    "n_positive": n_pos, "n_negative": n_neg}
+    return out
+
+
+def augment_results_table_with_rates(rates: dict) -> None:
+    """Add FPR/FNR columns to comparison_results.csv after it is written.
+
+    ``create_results_table`` lives in the shared cov2 module and is not
+    modified here; its output table is read back and augmented in place.
+    """
+    path = os.path.join(OUTPUT_DIR, "comparison_results.csv")
+    tbl = pd.read_csv(path)
+    name2rate = {cov2.MODEL_MAPPING.get(col, col): rates[col] for col in rates}
+    tbl["FPR"] = tbl["Model"].map(lambda m: f"{name2rate[m]['fpr']:.4f}")
+    tbl["FNR"] = tbl["Model"].map(lambda m: f"{name2rate[m]['fnr']:.4f}")
+    tbl.to_csv(path, index=False)
+    print(f"  Augmented with FPR/FNR: {path}")
+    print(tbl.to_string(index=False))
+
+
+def run_replicates(positives, negative_pool, model_columns,
+                   n_replicates: int) -> pd.DataFrame:
+    """Run R independent negative draws (metrics only, no re-plotting).
+
+    Replicate r uses ``random_state = RANDOM_SEED * 10000 + r``
+    (r = 0..R-1), independent of and reproducible alongside the seed-123
+    representative draw used for the base artifacts.
+    """
+    n_pos = len(positives)
+    rows = []
+    for r in range(n_replicates):
+        seed = RANDOM_SEED * 10000 + r
+        neg_r = negative_pool.sample(n=n_pos, random_state=seed).copy()
+        test_r = pd.concat([positives, neg_r], ignore_index=True, sort=False)
+        test_r["label"] = pd.to_numeric(test_r["label"], errors="coerce").astype(int)
+        for col in ALL_SCORE_COLUMNS:
+            test_r[col] = pd.to_numeric(test_r[col], errors="coerce")
+        n_nan = int(test_r[ALL_SCORE_COLUMNS].isna().sum().sum())
+        if n_nan != 0:
+            raise AssertionError(f"replicate {r} (seed={seed}) has {n_nan} NaN scores")
+        for col in model_columns:
+            test_r[col] = test_r[col].astype(float)
+        with contextlib.redirect_stdout(io.StringIO()):
+            res = cov2.evaluate_all_models(test_r, model_columns)
+        rates = compute_fpr_fnr(test_r, model_columns)
+        for col in model_columns:
+            m = res[col]
+            rows.append({"replicate": r, "seed": seed,
+                         "model": cov2.MODEL_MAPPING.get(col, col), "model_column": col,
+                         "n_positive": n_pos, "n_negative": len(neg_r),
+                         "auc": m["auc"], "ap": m["ap"], "accuracy": m["accuracy"],
+                         "precision": m["precision"], "recall": m["recall"],
+                         "f1": m["f1"],
+                         "fpr": rates[col]["fpr"], "fnr": rates[col]["fnr"]})
+        if (r + 1) % 10 == 0 or r == 0:
+            print(f"  replicate {r + 1}/{n_replicates} done (seed={seed})")
+    rep = pd.DataFrame(rows)
+    out_path = os.path.join(OUTPUT_DIR, "metrics_replicates.csv")
+    rep.to_csv(out_path, index=False)
+    print(f"  Saved: {out_path} ({len(rep)} rows = {n_replicates} replicates x "
+          f"{len(model_columns)} models)")
+    return rep
+
+
+def summarize_replicates(rep: pd.DataFrame) -> pd.DataFrame:
+    """Per-model and per-metric mean/sd/95% CI (normal approximation)."""
+    metrics = ["auc", "ap", "accuracy", "precision", "recall", "f1", "fpr", "fnr"]
+    rows = []
+    for model, group in rep.groupby("model", sort=False):
+        for m in metrics:
+            x = group[m].to_numpy(dtype=float)
+            sd = float(x.std(ddof=1)) if len(x) > 1 else 0.0
+            ci = 1.96 * sd / np.sqrt(len(x))
+            rows.append({"model": model, "metric": m, "n_replicates": len(x),
+                         "mean": float(x.mean()), "sd": sd,
+                         "ci95_lo": float(x.mean() - ci), "ci95_hi": float(x.mean() + ci),
+                         "ci_method": "normal approximation: mean +/- 1.96*sd/sqrt(R)"})
+    summary = pd.DataFrame(rows)
+    out_path = os.path.join(OUTPUT_DIR, "metrics_replicates_summary.csv")
+    summary.to_csv(out_path, index=False)
+    print(f"  Saved: {out_path}")
+    auroc = summary[summary["metric"] == "auc"].sort_values("mean", ascending=False)
+    print("\n[REPLICATES] AUROC across negative replicates (mean +/- sd):")
+    for _, r in auroc.iterrows():
+        print(f"  {r['model']:22s} {r['mean']:.4f} +/- {r['sd']:.4f} "
+              f"(95%CI {r['ci95_lo']:.4f}-{r['ci95_hi']:.4f})")
+    # FNR depends only on the fixed positive set, so it must be constant
+    # across replicates (sd ~ 0).
+    fnr = summary[summary["metric"] == "fnr"]
+    max_fnr_sd = float(fnr["sd"].max())
+    print(f"\n[REPLICATES] FNR sd across replicates (must be ~0): max={max_fnr_sd:.3e}")
+    if max_fnr_sd >= 1e-9:
+        raise AssertionError(f"FNR varies across replicates (max sd={max_fnr_sd}); "
+                             "positives must be fixed")
+    fpr = summary[summary["metric"] == "fpr"].set_index("model")
+    fnr = fnr.set_index("model")
+    print("\n[REPLICATES] FNR (constant) and FPR (mean +/- sd) by model:")
+    for m in auroc["model"]:
+        print(f"  {m:22s} FNR={fnr.loc[m, 'mean']:.4f}  "
+              f"FPR={fpr.loc[m, 'mean']:.4f} +/- {fpr.loc[m, 'sd']:.4f}")
+    return summary
+
+
+def plot_auroc_replicates(rep: pd.DataFrame) -> None:
+    """AUROC distribution across replicates for the 7 compared models.
+
+    Box plots with jittered replicate points, 60 mm width, editable Arial
+    text, and the same composite model labels as the probability panel.
+    """
+    order = (rep.groupby("model")["auc"].mean().sort_values(ascending=False)
+             .index.tolist())
+    data = [rep.loc[rep["model"] == m, "auc"].to_numpy(dtype=float) for m in order]
+    n_rep = rep["replicate"].nunique()
+
+    # Height follows the reserved-space rule of the probability panel so the
+    # steep 55-degree labels stay fully inside the canvas.
+    fig = plt.figure(figsize=cov2.figure_size_from_cm_raw(6.0, 7.2))
+    ax = fig.add_subplot(1, 1, 1)
+    cov2.style_nature_axes(ax, x_minor=False, y_minor=True)
+    positions = np.arange(1.0, len(order) + 1.0)
+    bp = ax.boxplot(data, positions=positions, widths=0.55, showfliers=False,
+                    patch_artist=True, medianprops=dict(color="black", linewidth=0.8),
+                    boxprops=dict(linewidth=0.6), whiskerprops=dict(linewidth=0.6),
+                    capprops=dict(linewidth=0.6))
+    for patch, m in zip(bp["boxes"], order):
+        patch.set_facecolor(cov2.model_color(m))
+        patch.set_alpha(0.55)
+    rng = np.random.default_rng(123)
+    for pos, vals in zip(positions, data):
+        jitter = rng.uniform(-0.12, 0.12, size=len(vals))
+        ax.scatter(np.full(len(vals), pos) + jitter, vals, s=1.2, color="#3f3f3f",
+                   alpha=0.35, edgecolors="none", linewidths=0, zorder=4)
+    ax.axhline(y=0.5, color=cov2.REFERENCE_COLOR, linestyle="--",
+               linewidth=cov2.REFERENCE_LINEWIDTH, alpha=0.55)
+    ax.set_xticks(positions)
+    ax.set_xlabel("")
+    ax.set_ylabel("AUROC", fontsize=7)
+    ax.set_ylim(0.0, 1.02)
+    ax.set_title(f"Post-2018 novel AUROC\n({n_rep} negative replicates)", fontsize=7)
+    ax.grid(axis="y", alpha=cov2.GRID_ALPHA, linestyle="--",
+            linewidth=cov2.GRID_LINEWIDTH)
+    fig.subplots_adjust(left=0.18, right=0.99, top=0.90, bottom=0.34)
+    # Composite model labels matching the probability panel (BERT-infect
+    # subscript suffixes, 55-degree anchored orientation).
+    apply_boxplot_xticklabels(ax, order, positions)
+    out_path = os.path.join(OUTPUT_DIR, "auroc_replicates_distribution.png")
+    cov2.save_plot_with_pdf(fig, out_path)
+    plt.close(fig)
 
 
 def coerce_model_prediction_columns(test_df: pd.DataFrame) -> list:
@@ -786,6 +1320,7 @@ def draw_violin(ax, center: float, values: np.ndarray, color: str,
     ax.plot([center - half_width * 0.7, center + half_width * 0.7],
             [med, med], color='#111111', linewidth=1.0, zorder=4)
 
+
 def plot_probability_boxplot_with_significance(
     merged_df: pd.DataFrame,
     model_columns: list,
@@ -794,7 +1329,7 @@ def plot_probability_boxplot_with_significance(
     """Plot group-wise probability violins with Holm-adjusted p values.
 
     The positive and clear-negative sequences are distinct samples, so each
-    model is tested with a two-sided independent-sample Mann–Whitney U test.
+    model is tested with a two-sided independent-sample Mann-Whitney U test.
     P values are Holm-adjusted across the models shown in this figure.
     """
     print("\n[PLOT] Creating probability box plot with significance annotations...")
@@ -851,7 +1386,8 @@ def plot_probability_boxplot_with_significance(
 
     display_names = [cov2.MODEL_MAPPING.get(col, col) for col, _, _ in model_data]
     label_layout = cov2.categorical_axis_layout(display_names, multi_panel_cols=1)
-    # 预计用途：紧凑单面板图；7 个模型在同一坐标轴上比较两组概率。
+    # Compact single-panel figure: the 7 compared models share one axis with
+    # two probability groups each.
     # Use the exact categorical-axis sizing rule of score_gap_comparison, then
     # cap the panel at the requested 60 mm overall width.
     fig_width_cm = min(PLOT_WIDTH_CM, label_layout['panel_width_cm'])
@@ -958,6 +1494,9 @@ def plot_probability_boxplot_with_significance(
         fontweight='normal',
         y=0.972,
     )
+    # The literal "CoV2-related" prefix above is rewritten at runtime by
+    # install_post2018_title_patch(); keep the shared literal so the patched
+    # methods match it exactly.
     # Statistical definitions and test details are retained in the companion
     # ``*_stats.csv`` file.  Do not place a long footnote outside this compact
     # single-panel canvas: tight bounding-box export would expand the PDF
@@ -997,35 +1536,75 @@ def plot_probability_boxplot_with_significance(
 
 
 def main() -> None:
-    required = {"all_future_predictions.csv": ALL_FUTURE_PU_RESULTS_PATH, "all_future_data_compare.xlsx": ALL_FUTURE_EXCEL_PATH, "000_supplementary_table_2.txt": METADATA_PATH, "virushostdb.tsv": VHDB_TSV}
+    parser = argparse.ArgumentParser(
+        description="Post-2018 novel positives vs clear-negative comparison")
+    parser.add_argument("--replicates", type=int, default=1,
+                        help="negative-sampling replicates; 1 = legacy single run "
+                             "(seed 123), R>1 adds R independent draws with seeds "
+                             "123*10000+r and metrics-only evaluation")
+    args = parser.parse_args()
+    if args.replicates < 1:
+        raise ValueError("--replicates must be >= 1")
+
+    required = {
+        "common_subset_v2.csv (upstream research product)": COMMON_SUBSET_CSV,
+        "post2018_species_table.csv (upstream research product)": SPECIES_TABLE_CSV,
+        "000_supplementary_table_2.txt (BERT-infect supplement)": METADATA_PATH,
+        "000_supplementary_table_4.txt (BERT-infect supplement)": SARS_META_TABLE4_PATH,
+    }
     missing = [name for name, path in required.items() if not os.path.exists(path)]
     if missing:
-        raise FileNotFoundError("Missing input files: " + ", ".join(missing) + ". Download the BERT-infect reference files from the BERT-infect GitHub repository or their original publication.")
+        raise FileNotFoundError(
+            "Missing input files: " + ", ".join(missing) + ". Place the upstream "
+            "research tables under EVHOST_DATA_ROOT/common_subset_analysis/ and the "
+            "BERT-infect supplementary tables under EVHOST_DATA_ROOT/bert_infect_dataset/ "
+            "as documented in data/README.md.")
+
     print("=" * 80)
-    print("Sarbecovirus Positive vs Clear-Negative Future Model Comparison")
+    print("Post-2018 Novel Positive vs Clear-Negative Future Model Comparison")
+    print(f"(replicates = {args.replicates})")
     print("=" * 80)
     os.makedirs(OUTPUT_DIR, exist_ok=True)
 
-    # Make any internal output references from imported plotting utilities point
-    # to this run's directory.
+    # Make any internal output references from imported plotting utilities
+    # point to this run's directory.
     cov2.OUTPUT_DIR = OUTPUT_DIR
 
-    metadata_df = read_metadata(METADATA_PATH)
-    print("\n[LOAD] Loading VHDB for negative-sample validation...")
-    vhdb_indexes = load_vhdb(VHDB_TSV)
-    clear_negative_candidates = build_clear_negative_candidates(metadata_df, vhdb_indexes)
-    clear_negative_candidates.to_csv(
-        os.path.join(OUTPUT_DIR, "clear_negative_future_candidate_metadata.csv"),
-        index=False,
-    )
+    groups, member_map = load_truly_post2018_groups()
+    common_df = build_common_species_groups()
+    positives = load_post2018_positive_pool(common_df, groups, member_map)
 
-    positives = load_sarbecovirus_positive_pool()
-    negative_pool = load_clear_negative_pool(clear_negative_candidates)
-    negatives = sample_negatives(negative_pool)
+    metadata_df = read_metadata(METADATA_PATH)
+    if os.path.exists(VHDB_TSV):
+        print("\n[LOAD] Loading VHDB for negative-sample validation...")
+        vhdb_indexes = load_vhdb(VHDB_TSV)
+        candidates = build_clear_negative_candidates(metadata_df, vhdb_indexes)
+        negative_definition = "metadata(no-human-label) + VHDB(no human host)"
+    else:
+        print(f"\n[LOAD] VHDB not available ({VHDB_TSV}); "
+              "falling back to metadata-only clear-negative definition.")
+        candidates = metadata_only_clear_negative_candidates(metadata_df)
+        negative_definition = "metadata only (VHDB unavailable)"
+    candidates.to_csv(
+        os.path.join(OUTPUT_DIR, "clear_negative_future_candidate_metadata.csv"),
+        index=False)
+    print(f"  Negative definition: {negative_definition}")
+
+    negative_pool = load_clear_negative_pool_from_common(common_df, candidates)
+    negatives = sample_negatives(negative_pool, len(positives), RANDOM_SEED)
 
     test_df = pd.concat([positives, negatives], ignore_index=True, sort=False)
     test_df["label"] = pd.to_numeric(test_df["label"], errors="coerce").astype(int)
-    model_columns = coerce_model_prediction_columns(test_df)
+
+    # Zero-NaN check across the 8 score columns for both sample groups.
+    for col in ALL_SCORE_COLUMNS:
+        test_df[col] = pd.to_numeric(test_df[col], errors="coerce")
+    nan_by_group = test_df.groupby("test_group")[ALL_SCORE_COLUMNS].apply(
+        lambda g: int(g.isna().sum().sum()))
+    print("\n[CHECK] NaN count across all 8 score columns by group:")
+    print(nan_by_group.to_string())
+    if int(nan_by_group.sum()) != 0:
+        raise AssertionError("Model score columns contain NaN in the final test set")
 
     print("\n[DATASET] Final test set")
     print(f"  Total samples: {len(test_df)}")
@@ -1034,24 +1613,66 @@ def main() -> None:
 
     save_selected_dataset(test_df, positives, negatives)
 
+    model_columns = coerce_model_prediction_columns(test_df)
     print(f"\n[EVAL] Model columns: {model_columns}")
     if not model_columns:
         raise RuntimeError("No model prediction columns found in the final test set.")
 
-    # Apply the common 60 mm figure width before any output plot is created.
+    # Install the title patch before the 60 mm layout monkeypatches so the
+    # wrappers capture the already-patched title methods.
+    install_post2018_title_patch()
     configure_fixed_plot_width()
+
     results = cov2.evaluate_all_models(test_df, model_columns)
     cov2.plot_metrics_comparison(results, os.path.join(OUTPUT_DIR, "metrics_comparison.png"))
     cov2.plot_roc_curves(test_df, model_columns, os.path.join(OUTPUT_DIR, "roc_curves.png"))
     cov2.plot_pr_curves(test_df, model_columns, os.path.join(OUTPUT_DIR, "pr_curves.png"))
     plot_probability_boxplot_with_significance(
-        test_df,
-        model_columns,
-        os.path.join(OUTPUT_DIR, "probability_distributions.png"),
-    )
-    cov2.plot_score_gap_comparison(test_df, model_columns, os.path.join(OUTPUT_DIR, "score_gap_comparison.png"))
-    cov2.plot_calibration_comparison(test_df, model_columns, os.path.join(OUTPUT_DIR, "calibration_curves.png"))
+        test_df, model_columns, os.path.join(OUTPUT_DIR, "probability_distributions.png"))
+    cov2.plot_score_gap_comparison(
+        test_df, model_columns, os.path.join(OUTPUT_DIR, "score_gap_comparison.png"))
+    cov2.plot_calibration_comparison(
+        test_df, model_columns, os.path.join(OUTPUT_DIR, "calibration_curves.png"))
     cov2.create_results_table(results, os.path.join(OUTPUT_DIR, "comparison_results.csv"))
+
+    # FPR/FNR are counted directly from the score columns (precision cannot
+    # be inverted to FP when TP = 0), then merged into comparison_results.csv
+    # and cross-checked against the manually verified R = 1 reference values.
+    rates = compute_fpr_fnr(test_df, model_columns)
+    augment_results_table_with_rates(rates)
+    expected_r1 = {  # reference values verified on the 109/109 evaluation set
+        "BioMLP_Fusion": (0.3211, 0.1101), "kNN": (0.0367, 0.9908),
+        "blast": (0.0550, 0.9725), "deepac": (0.0550, 1.0000),
+        "zoonotic_rank": (0.0183, 1.0000), "vibe": (0.4954, 0.9817),
+        "dnabert": (0.0275, 1.0000),
+    }
+    print("\n[CHECK] R=1 FPR/FNR vs reference values:")
+    for col in model_columns:
+        fpr_r, fnr_r = expected_r1[col]
+        ok = (abs(rates[col]["fpr"] - fpr_r) < 5e-5
+              and abs(rates[col]["fnr"] - fnr_r) < 5e-5)
+        print(f"  {cov2.MODEL_MAPPING.get(col, col):22s} "
+              f"FPR={rates[col]['fpr']:.4f} (ref {fpr_r})  "
+              f"FNR={rates[col]['fnr']:.4f} (ref {fnr_r})  {'OK' if ok else 'MISMATCH'}")
+        if not ok:
+            raise AssertionError(f"{col} FPR/FNR mismatch vs reference")
+
+    compare_with_sarbecovirus(results, model_columns)
+
+    if args.replicates > 1:
+        print(f"\n[REPLICATES] {args.replicates} independent negative samplings "
+              f"(seeds {RANDOM_SEED}*10000+r, metrics only)...")
+        rep = run_replicates(positives, negative_pool, model_columns, args.replicates)
+        # Naming consistency: the replicates long table and
+        # comparison_results.csv must use the same plain-text display names
+        # (mathtext names only appear inside figures, never in CSVs).
+        tbl_models = set(pd.read_csv(
+            os.path.join(OUTPUT_DIR, "comparison_results.csv"))["Model"])
+        if set(rep["model"]) != tbl_models:
+            raise AssertionError(
+                f"model naming mismatch: {set(rep['model'])} vs {tbl_models}")
+        summarize_replicates(rep)
+        plot_auroc_replicates(rep)
 
     print("\n" + "=" * 80)
     print("Comparison completed!")
@@ -1061,4 +1682,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

@@ -13,6 +13,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   (22,167 records; 9,630 positives) rather than the full 36,025-row candidate
   pool. Values are unchanged for the retained records; one duplicated accession was
   de-duplicated. Documentation was updated accordingly.
+- `scripts/ablation/plot_ablation_results.py`: the sarbecovirus recall panel was
+  replaced with a post-2018 per-class accuracy panel — positives are the five
+  confirmed post-2018 human-emergence species groups (109 samples from the
+  external `post2018_species_table.csv`), negatives are clear-negative
+  common-subset controls, and `--replicates` adds seeded resample summaries.
+  The all-future F1/AUC panel is unchanged; `ablation_post2018_per_class_accuracy*`
+  outputs replace `ablation_sars_class_recall*`.
+- `scripts/analysis/novel_future_species_predictions.py` now computes
+  novel-species statistics on the all-model common subset (8 score columns,
+  degrading to 7 when the binary prediction table is absent) and emits
+  `_common`-suffixed outputs including a redrawn species-recognition heatmap.
+- `scripts/analysis/compare_sarbecovirus_positive_clear_negative_models.py` was
+  replaced by `scripts/analysis/compare_post2018_positive_clear_negative_models.py`:
+  positives are confirmed post-2018 emergences, negatives intersect the
+  clear-negative pool with the external common-subset frame, and `--replicates`
+  produces seeded metric replicates with summaries and an AUROC distribution plot.
 
 ### Fixed
 
@@ -24,7 +40,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Declared `openpyxl`, `scipy`, and `seaborn` in `requirements.txt` and `pyproject.toml`; several comparison scripts import them at module load, so a fresh install could not run those scripts before this change.
 - `scripts/analysis/find_mislabeled_negatives.py` now writes its CSVs under `EVHOST_OUTPUT_ROOT` instead of `EVHOST_DATA_ROOT`, matching the documented output convention.
-- `scripts/analysis/compare_sarbecovirus_positive_clear_negative_models.py` resolved `REPO_ROOT` one directory too high and looked for the external reference tables directly under `data/`; it now uses `EVHOST_DATA_ROOT` / `EVHOST_OUTPUT_ROOT` and the subdirectories documented in `data/README.md`.
 - Updated the reported metrics in `README.md`, `MODEL_CARD.md`, and `models/README.md` to the paper's common comparable subset (22,167 records; 9,630 positives) and corrected the training-cohort counts, the split description, the figure reference, and the EVHost(BC) F1 ranking statement.
 - Documented the two bundled prediction tables accurately and added an "Analysis scripts and the common comparable subset" section to `data/README.md`.
 

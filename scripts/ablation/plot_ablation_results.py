@@ -1,20 +1,49 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-
-
 Plot ablation study results for BioMLP-only, Embedding-only, and Fusion models.
+
+Two evaluations are produced:
+
+1. All Future panel: every model is scored on the common comparable subset
+   (F1/AUC figure plus the long-format metrics and fairness tables).
+2. Post-2018 panel: confirmed post-2018 novel human-infecting species groups
+   (positives) versus sampled clear-negative controls (negatives), reported as
+   per-class accuracy with optional negative-sampling replicates. This panel
+   replaces the former sarbecovirus class-recall figure.
+
+Inputs (defaults follow the data/README.md layout under EVHOST_DATA_ROOT /
+EVHOST_OUTPUT_ROOT; analysis-specific EVHOST_* variables take precedence):
+  - bert_infect_dataset/all_future_data_compare.xlsx
+    (EVHOST_ALL_FUTURE_EXCEL): BERT-infect comparison workbook.
+  - results_future_pu_meanpool_fusion_biomlp/all_future_predictions.csv
+    (EVHOST_ALL_FUTURE_PU_RESULTS): EVHost(PU) future predictions; also the
+    source of the BioMLP_Fusion scores on the post-2018 reference set.
+  - results_future_binary_fusion_unified_biomlp/all_future_predictions.csv:
+    EVHost(BC) future predictions, used when present.
+  - external/ablation/...: BioMLP-only and embedding-only prediction tables.
+  - common_subset_analysis/post2018_emergence_analysis/post2018_species_table.csv
+    (EVHOST_POST2018_SPECIES_TABLE): post-2018 emergence species table; rows
+    with truly_post_2018 == "yes" define the positive species groups and their
+    member species names.
+  - bert_infect_dataset/000_supplementary_table_2.txt and
+    bert_infect_dataset/000_supplementary_table_4.txt: BERT-infect metadata
+    used to attach species names to common-subset accessions.
+  - post2018_positive_clear_negative_comparison/
+    clear_negative_future_candidate_metadata.csv (EVHOST_POST2018_CANDIDATES):
+    deterministic clear-negative candidate table (ID and _base_id columns)
+    produced by the post-2018 comparison workflow.
 
 Outputs:
   - ablation_all_future_f1_auc.png/.pdf
-  - ablation_sars_class_recall.png/.pdf
-  - ablation_results_long.csv
+  - ablation_results_long.csv (All Future rows)
   - ablation_fairness_check.csv
-Figures generated:
-  - ablation_all_future_f1_auc.png/.pdf
-  - ablation_sars_class_recall.png/.pdf
+  - ablation_post2018_per_class_accuracy.png/.pdf (post-2018 output directory)
+  - ablation_post2018_per_class_accuracy_replicates.csv (--replicates > 1)
+  - ablation_post2018_per_class_accuracy_summary.csv (--replicates > 1)
 """
 
+import argparse
 import os
 import sys
 
@@ -71,12 +100,11 @@ BASE_DIR = (
 THRESHOLD = 0.5
 
 MODELS = ["BioMLP Only", "Embedding Only", "BioMLP + Embedding"]
-PLOT_DATASETS = ["All Future", "SARS-CoV-2"]
+PLOT_DATASETS = ["All Future"]
 METRICS = ["F1", "AUC"]
 
 DATASET_DISPLAY_MAPPING = {
     "All Future": "All Future",
-    "SARS-CoV-2": "SARS-CoV-2 related viruses",
 }
 
 AUC_DISPLAY_NAMES = {
@@ -149,39 +177,195 @@ def common_reference_ids():
     return ids
 
 
-SARBECOVIRUS_TEST_SET_PATH = os.environ.get(
-    "EVHOST_SARBECO_TEST_SET",
-    os.path.join(CONFIG["output_root"],
-                 "sarbecovirus_positive_clear_negative_comparison",
-                 "sarbecovirus_positive_clear_negative_test_set.csv"),
+# Post-2018 reference-set configuration. The species table lists the species
+# groups confirmed as genuinely novel post-2018 human infections; the
+# candidates CSV is the deterministic clear-negative product of the post-2018
+# comparison workflow that also runs on the common subset.
+POST2018_OUTPUT_DIR = os.path.join(
+    CONFIG["data_root"], "external/ablation_plots_post2018"
 )
+POST2018_SPECIES_TABLE_PATH = os.environ.get(
+    "EVHOST_POST2018_SPECIES_TABLE",
+    os.path.join(CONFIG["data_root"],
+                 "common_subset_analysis/post2018_emergence_analysis",
+                 "post2018_species_table.csv"),
+)
+POST2018_CANDIDATES_PATH = os.environ.get(
+    "EVHOST_POST2018_CANDIDATES",
+    os.path.join(CONFIG["output_root"],
+                 "post2018_positive_clear_negative_comparison",
+                 "clear_negative_future_candidate_metadata.csv"),
+)
+POST2018_METADATA_PATHS = (
+    ("main", os.path.join(CONFIG["data_root"], "bert_infect_dataset/000_supplementary_table_2.txt")),
+    ("sars", os.path.join(CONFIG["data_root"], "bert_infect_dataset/000_supplementary_table_4.txt")),
+)
+POST2018_EXPECTED_GROUPS = {
+    "SARS-CoV-2", "Beiji nairovirus", "Langya virus",
+    "Human circovirus 1", "Quebec polyomavirus",
+}
+POST2018_EXPECTED_POSITIVES = 109  # 95 + 10 + 2 + 1 + 1
+POST2018_EXPECTED_POOL = 3459      # clear-negative candidates inside the common subset
+POST2018_BASE_SEED = 123
+POST2018_REPLICATE_SEED_BASE = 123 * 10000
+POST2018_DISPLAY_TITLE = "Post-2018 novel positives vs clear negatives"
 
-_SARBECO_REFERENCE_CACHE = None
+_POST2018_COMMON_CACHE = None
 
 
-def sarbecovirus_reference_ids():
-    """Accessions of the clear-negative sarbecovirus evaluation set.
+# Load post2018 species groups step used by this workflow.
+def load_post2018_species_groups():
+    """Confirmed post-2018 species groups and their member species names.
 
-    Generated by ``compare_sarbecovirus_positive_clear_negative_models.py``:
-    95 sarbecovirus positives paired with 100 clear-negative sequences.
+    Reads the upstream post-2018 emergence table and keeps the rows flagged
+    ``truly_post_2018 == "yes"``. ``species_names_in_group`` is a semicolon
+    separated member list, so verified aliases (for example Human hepatitis
+    circovirus rows merged into Human circovirus 1) are matched as members of
+    their group instead of being dropped.
     """
-    global _SARBECO_REFERENCE_CACHE
-    if _SARBECO_REFERENCE_CACHE is not None:
-        return _SARBECO_REFERENCE_CACHE
+    table = pd.read_csv(POST2018_SPECIES_TABLE_PATH)
+    yes = table[table["truly_post_2018"] == "yes"]
+    groups = sorted(yes["Species_group"].tolist())
+    member_map = {}
+    for _, row in yes.iterrows():
+        members = {m.strip() for m in str(row["species_names_in_group"]).split(";")
+                   if m.strip() and m.strip().lower() != "nan"}
+        members.add(row["Species_group"])
+        member_map[row["Species_group"]] = members
+    print(f"[POST2018] truly_post_2018=='yes' groups from "
+          f"{POST2018_SPECIES_TABLE_PATH}: {len(groups)}")
+    for group in groups:
+        print(f"    - {group}  (members: {sorted(member_map[group])})")
+    missing = POST2018_EXPECTED_GROUPS - set(groups)
+    if missing:
+        raise ValueError(f"Species table missing expected post-2018 groups: {missing}")
+    return groups, member_map
 
-    ids = set()
-    try:
-        test_df = pd.read_csv(SARBECOVIRUS_TEST_SET_PATH)
-        id_col = next((c for c in ("virus_ID", "ID", "refseq.id", "Accession", "accession")
-                       if c in test_df.columns), test_df.columns[0])
-        ids = {str(v).split(".")[0] for v in test_df[id_col]}
-        print(f"[REFERENCE] sarbecovirus clear-negative set: {len(ids)} sequences")
-    except Exception as exc:
-        print(f"[WARNING] sarbecovirus reference unavailable ({exc}); "
-              f"using the sarbecovirus prediction table as-is")
 
-    _SARBECO_REFERENCE_CACHE = ids
-    return ids
+# Load metadata species map step used by this workflow.
+def load_metadata_species_map():
+    """Map accession and base accession to species from the metadata tables.
+
+    SARS-CoV-2 metadata rows are folded onto the single display species
+    ``SARS-CoV-2`` so the group member list matches regardless of the source
+    naming. The main table is read first, so its names win on collisions.
+    """
+    id_to_species = {}
+    for source_name, path in POST2018_METADATA_PATHS:
+        table = pd.read_csv(path, sep="\t", skiprows=4, encoding="latin-1",
+                            low_memory=False)
+        if "Accession" in table.columns and "ID" not in table.columns:
+            table = table.rename(columns={"Accession": "ID"})
+        if "ID" not in table.columns or "Species" not in table.columns:
+            continue
+        for raw_id, raw_species in zip(table["ID"].tolist(), table["Species"].tolist()):
+            species = str(raw_species).strip() if pd.notna(raw_species) else ""
+            if not species or species.lower() == "nan":
+                continue
+            if source_name == "sars":
+                species = "SARS-CoV-2"
+            accession = str(raw_id).strip() if pd.notna(raw_id) else ""
+            if not accession or accession.lower() == "nan":
+                continue
+            id_to_species.setdefault(accession, species)
+            id_to_species.setdefault(accession.split(".")[0], species)
+    return id_to_species
+
+
+# Build post2018 common frame step used by this workflow.
+def build_post2018_common_frame():
+    """Full common comparable subset frame used by the post-2018 reference set.
+
+    Unlike :func:`common_reference_ids` (IDs only, best effort), this frame is
+    required: the post-2018 positives, the clear-negative pool, and the fusion
+    scores all come from its ``label`` and ``BioMLP_Fusion`` columns, so a
+    failure to build it must stop the run instead of degrading silently.
+    """
+    global _POST2018_COMMON_CACHE
+    if _POST2018_COMMON_CACHE is not None:
+        return _POST2018_COMMON_CACHE
+
+    excel = pd.read_excel(EXCEL_PATH, sheet_name=0)
+    our = pd.read_csv(PU_RESULTS_PATH)
+    binary = pd.read_csv(BINARY_RESULTS_PATH) if os.path.exists(BINARY_RESULTS_PATH) else None
+    frame = common_subset.build_common_subset(
+        our_df=our, excel_df=excel, binary_df=binary, id_column="ID")
+    frame = frame.loc[common_subset.common_mask(frame)].reset_index(drop=True)
+    print(f"[POST2018] common comparable subset frame: {len(frame)} records")
+
+    _POST2018_COMMON_CACHE = frame
+    return frame
+
+
+# Build post2018 positives step used by this workflow.
+def build_post2018_positives(common_df, groups, member_map):
+    """Confirmed post-2018 novel positives inside the common subset.
+
+    Species names are attached through the accession/base-accession chain and
+    matched against the union of group member names; the expected composition
+    (109 records across the five groups) is enforced so a drifting species
+    table fails loudly instead of silently shrinking the positive set.
+    """
+    species_by_id = load_metadata_species_map()
+    virus_ids = common_df["virus_ID"].astype(str).str.strip()
+    species = virus_ids.map(species_by_id)
+    species = species.fillna(common_df["base_id"].astype(str).str.strip().map(species_by_id))
+    species = species.astype(str).str.strip()
+    species = species.mask(species.isin(["", "nan", "None"]))
+
+    member_lookup = {member: group for group in groups for member in member_map[group]}
+    positives = common_df[
+        (common_df["label"] == 1) & species.isin(member_lookup)
+    ].copy()
+    positives["positive_species_group"] = species.loc[positives.index].map(member_lookup)
+    print(f"\n[POST2018] novel positive samples: {len(positives)} "
+          f"(expected {POST2018_EXPECTED_POSITIVES} = 95+10+2+1+1)")
+    if len(positives) != POST2018_EXPECTED_POSITIVES:
+        raise AssertionError(
+            f"positive count {len(positives)} != expected {POST2018_EXPECTED_POSITIVES}")
+    composition = (positives.groupby("positive_species_group")["label"]
+                   .size().sort_values(ascending=False))
+    print("  per-species-group composition:")
+    for name, count in composition.items():
+        print(f"    {name}: {count}")
+    if set(composition.index) != set(groups):
+        raise AssertionError(f"positive groups {sorted(composition.index)} != {groups}")
+    return positives
+
+
+# Build post2018 negative pool step used by this workflow.
+def build_post2018_negative_pool(common_df):
+    """Rebuild the clear-negative pool from the candidates CSV.
+
+    The candidate table is the deterministic product of the post-2018
+    comparison workflow (future records of species with no human label in the
+    metadata and no human host in VHDB). The pool is the candidates matched
+    into the common subset with label 0, deduplicated by base accession; the
+    size is asserted so a stale candidates CSV fails instead of shifting the
+    sampling frame.
+    """
+    candidates = pd.read_csv(POST2018_CANDIDATES_PATH)
+    candidate_ids = set(candidates["ID"].astype(str).str.strip())
+    candidate_ids |= set(candidates["_base_id"].astype(str).str.strip())
+    candidate_ids -= {"", "nan"}
+
+    mask = pd.Series(False, index=common_df.index)
+    for col in ("virus_ID", "refseq.id"):
+        full = common_df[col].astype(str).str.strip()
+        base = full.str.split(".").str[0]
+        mask |= full.isin(candidate_ids) | base.isin(candidate_ids)
+    mask |= common_df["base_id"].astype(str).str.strip().isin(candidate_ids)
+
+    pool = common_df[mask & (common_df["label"] == 0)].copy()
+    pool["label"] = 0
+    pool = pool.drop_duplicates("base_id", keep="first").reset_index(drop=True)
+    print(f"\n[POST2018] clear-negative pool rebuilt from candidates CSV: {len(pool)} "
+          f"(expected {POST2018_EXPECTED_POOL})")
+    if len(pool) != POST2018_EXPECTED_POOL:
+        raise AssertionError(
+            f"rebuilt negative pool {len(pool)} != {POST2018_EXPECTED_POOL}; "
+            "candidates CSV out of sync with the post-2018 comparison workflow")
+    return pool
 
 
 PREDICTION_FILES = {
@@ -294,10 +478,6 @@ def align_predictions_by_dataset(dataset):
     common_ids = set.intersection(*(set(frame["ID_norm"]) for frame in frames.values()))
     if dataset == "All Future":
         reference = common_reference_ids()
-        if reference:
-            common_ids = {cid for cid in common_ids if str(cid) in reference}
-    elif dataset == "SARS-CoV-2":
-        reference = sarbecovirus_reference_ids()
         if reference:
             common_ids = {cid for cid in common_ids if str(cid) in reference}
     if not common_ids:
@@ -462,50 +642,250 @@ def plot_all_future_f1_auc(df, out_path):
     plt.close(fig)
 
 
-# Plot sars class recall step used by this workflow.
-def plot_sars_class_recall(df, out_path):
+# Build post2018 reference table step used by this workflow.
+def build_post2018_reference(positives, negatives):
+    """Reference table for one draw: fixed positives plus sampled negatives.
+
+    ``compare_label`` is the evaluation ground truth (1 = post-2018 novel
+    positive, 0 = clear negative); ``BioMLP_Fusion`` carries the EVHost(PU)
+    score from the common subset so the fusion model is scored on exactly the
+    reference rows.
+    """
+    df = pd.concat([positives, negatives], ignore_index=True, sort=False)
+    df["compare_label"] = pd.to_numeric(df["label"], errors="coerce").astype(int)
+    reference = pd.DataFrame({
+        "Compare_Row": np.arange(len(df)),
+        "Compare_ID": df["virus_ID"].astype(str).str.strip(),
+        "ID_norm": df["virus_ID"].astype(str).str.strip().str.split(".").str[0],
+        "compare_label": df["compare_label"],
+        "BioMLP_Fusion": pd.to_numeric(df["BioMLP_Fusion"], errors="coerce"),
+    }).reset_index(drop=True)
+    return reference
+
+
+# Load post2018 prediction frames step used by this workflow.
+def load_post2018_prediction_frames():
+    """Wide future prediction pools of the two frame-matched ablation models.
+
+    The BioMLP + Embedding model is scored from the reference table's
+    BioMLP_Fusion column instead, mirroring how the common subset anchors it.
+    """
+    return {
+        model: load_prediction_frame(model, "All Future")
+        for model in ("BioMLP Only", "Embedding Only")
+    }
+
+
+# Post2018 coverage filter step used by this workflow.
+def post2018_coverage_filter(positives, pool, frames):
+    """Coverage hard check: every positive must be scored, then filter the pool.
+
+    Positives missing from either prediction frame abort the run (positives
+    are never dropped silently); the negative pool is restricted to records
+    scored by both frames before any sampling happens.
+    """
+    print("\n[POST2018] ablation prediction-frame coverage check")
+    missing_fusion = int(positives["BioMLP_Fusion"].isna().sum())
+    print(f"  BioMLP + Embedding : positives covered "
+          f"{len(positives) - missing_fusion}/{len(positives)} "
+          f"(reference BioMLP_Fusion column)")
+    if missing_fusion:
+        raise AssertionError("fusion scores missing for post-2018 positives")
+
+    pos_ids = positives["virus_ID"].astype(str).str.strip()
+    pos_base = pos_ids.str.split(".").str[0]
+    pool_ids = pool["virus_ID"].astype(str).str.strip()
+    pool_base = pool["base_id"].astype(str).str.strip()
+    pool_mask = pd.Series(True, index=pool.index)
+    for model, frame in frames.items():
+        exact = set(frame["ID"].astype(str).str.strip())
+        base = set(frame["ID_norm"].astype(str).str.strip())
+        pos_hit = pos_ids.isin(exact) | pos_base.isin(base)
+        pool_hit = pool_ids.isin(exact) | pool_base.isin(base)
+        print(f"  {model:17s}: positives covered {int(pos_hit.sum())}/{len(positives)}; "
+              f"pool covered {int(pool_hit.sum())}/{len(pool)}")
+        if int(pos_hit.sum()) != len(positives):
+            missing = pos_ids.loc[~pos_hit].tolist()
+            raise AssertionError(
+                f"{model} predictions missing {int((~pos_hit).sum())} post-2018 "
+                f"positives (e.g. {missing[:10]}); refusing to drop positives silently")
+        pool_mask &= pool_hit
+    covered = pool[pool_mask].reset_index(drop=True)
+    print(f"  negative pool after coverage filter: {len(covered)} (from {len(pool)})")
+    if len(covered) < len(positives):
+        raise AssertionError("covered negative pool smaller than positive count")
+    return covered
+
+
+# Evaluate post2018 reference step used by this workflow.
+def evaluate_post2018_reference(reference, frames):
+    """Per-class accuracy of every model on one post-2018 reference draw.
+
+    Frame models are matched by exact accession first, then base accession;
+    the fusion model reads the reference BioMLP_Fusion column. Negative-class
+    accuracy is 1 - FPR and positive-class accuracy is the recall, both from
+    compute_ablation_metrics at the standard threshold.
+    """
+    y_true = reference["compare_label"].to_numpy()
+    rows = {}
+    for model, frame in frames.items():
+        exact_scores = dict(zip(
+            frame["ID"].astype(str).str.strip(), frame["prob_human"].astype(float)))
+        base_scores = dict(zip(
+            frame["ID_norm"].astype(str).str.strip(), frame["prob_human"].astype(float)))
+        prob = reference["Compare_ID"].map(exact_scores)
+        prob = prob.fillna(reference["ID_norm"].map(base_scores))
+        n_missing = int(prob.isna().sum())
+        if n_missing:
+            raise AssertionError(
+                f"{model} scores missing for {n_missing} post-2018 reference rows")
+        metrics = compute_ablation_metrics(y_true, prob.to_numpy(dtype=float))
+        rows[model] = {
+            "neg_accuracy": float(metrics["Unknown_Predicted_Unknown_Rate"]),
+            "pos_accuracy": float(metrics["Human_Predicted_Human_Rate"]),
+        }
+    fusion_prob = pd.to_numeric(
+        reference["BioMLP_Fusion"], errors="coerce").to_numpy(dtype=float)
+    metrics = compute_ablation_metrics(y_true, fusion_prob)
+    rows["BioMLP + Embedding"] = {
+        "neg_accuracy": float(metrics["Unknown_Predicted_Unknown_Rate"]),
+        "pos_accuracy": float(metrics["Human_Predicted_Human_Rate"]),
+    }
+    return rows
+
+
+# Run post2018 replicates step used by this workflow.
+def run_post2018_replicates(positives, pool, frames, n_replicates):
+    """Independent negative draws (seeds 123*10000+r), per-class accuracy only."""
+    n_pos = len(positives)
+    rows = []
+    for r in range(n_replicates):
+        seed = POST2018_REPLICATE_SEED_BASE + r
+        neg_r = pool.sample(n=n_pos, random_state=seed).copy()
+        reference_r = build_post2018_reference(positives, neg_r)
+        metrics = evaluate_post2018_reference(reference_r, frames)
+        for model, met in metrics.items():
+            rows.append({"replicate": r, "seed": seed, "model": model,
+                         "n_positive": n_pos, "n_negative": len(neg_r),
+                         "neg_accuracy": met["neg_accuracy"],
+                         "pos_accuracy": met["pos_accuracy"]})
+        if (r + 1) % 10 == 0 or r == 0:
+            print(f"  replicate {r + 1}/{n_replicates} done (seed={seed})")
+    rep = pd.DataFrame(rows)
+    out_path = os.path.join(
+        POST2018_OUTPUT_DIR, "ablation_post2018_per_class_accuracy_replicates.csv")
+    rep.to_csv(out_path, index=False)
+    print(f"  Saved: {out_path} ({len(rep)} rows = {n_replicates} x {len(MODELS)})")
+    return rep
+
+
+# Summarize post2018 replicates step used by this workflow.
+def summarize_post2018_replicates(rep):
+    """Mean/sd/normal-approximation 95% CI per model and metric (six rows)."""
+    rows = []
+    for model, group in rep.groupby("model", sort=False):
+        for metric in ("neg_accuracy", "pos_accuracy"):
+            values = group[metric].to_numpy(dtype=float)
+            sd = float(values.std(ddof=1)) if len(values) > 1 else 0.0
+            ci = 1.96 * sd / np.sqrt(len(values))
+            rows.append({"model": model, "metric": metric, "n_replicates": len(values),
+                         "mean": float(values.mean()), "sd": sd,
+                         "ci95_lo": float(values.mean() - ci),
+                         "ci95_hi": float(values.mean() + ci),
+                         "ci_method": "normal approximation: mean +/- 1.96*sd/sqrt(R)"})
+    summary = pd.DataFrame(rows)
+    # Positives are fixed across replicates, so their accuracy must be constant.
+    max_pos_sd = float(summary.loc[summary["metric"] == "pos_accuracy", "sd"].max())
+    print(f"[POST2018] pos_accuracy sd across replicates (must be ~0): "
+          f"max={max_pos_sd:.3e}")
+    if max_pos_sd >= 1e-9:
+        raise AssertionError(
+            f"pos_accuracy varies across replicates (max sd={max_pos_sd}); "
+            "positives must be fixed")
+    out_path = os.path.join(
+        POST2018_OUTPUT_DIR, "ablation_post2018_per_class_accuracy_summary.csv")
+    summary.to_csv(out_path, index=False)
+    print(f"  Saved: {out_path}")
+    print("\n[POST2018] per-class accuracy on the post-2018 set (mean +/- sd):")
+    for model in rep["model"].unique():
+        neg = summary[(summary["model"] == model)
+                      & (summary["metric"] == "neg_accuracy")].iloc[0]
+        pos = summary[(summary["model"] == model)
+                      & (summary["metric"] == "pos_accuracy")].iloc[0]
+        print(f"  {model:20s} neg={neg['mean']:.4f}+/-{neg['sd']:.4f}  "
+              f"pos={pos['mean']:.4f}+/-{pos['sd']:.4f}")
+    return summary
+
+
+# Post2018 stats from summary step used by this workflow.
+def post2018_stats_from_summary(summary):
+    stats = {}
+    for model in summary["model"].unique():
+        neg = summary[(summary["model"] == model)
+                      & (summary["metric"] == "neg_accuracy")].iloc[0]
+        pos = summary[(summary["model"] == model)
+                      & (summary["metric"] == "pos_accuracy")].iloc[0]
+        stats[model] = {"neg_mean": neg["mean"], "neg_sd": neg["sd"],
+                        "pos_mean": pos["mean"], "pos_sd": pos["sd"]}
+    return stats
+
+
+# Post2018 stats from single run step used by this workflow.
+def post2018_stats_from_single(metrics):
+    return {model: {"neg_mean": values["neg_accuracy"], "neg_sd": 0.0,
+                    "pos_mean": values["pos_accuracy"], "pos_sd": 0.0}
+            for model, values in metrics.items()}
+
+
+# Plot post2018 per-class accuracy step used by this workflow.
+def plot_post2018_per_class_accuracy(stats, out_path):
+    """Per-class accuracy bars on the post-2018 set (mean + sd error bars)."""
     fig, ax = plt.subplots(
         figsize=figure_size_from_cm(11.0, 7.6),
         facecolor=FACECOLOR,
     )
-    subset = df[df["Dataset"] == "SARS-CoV-2"].set_index("Model").loc[MODELS].reset_index()
     x = np.arange(len(MODELS))
-    mean_width = 0.34
-    unknown_values = subset["Unknown_Predicted_Unknown_Rate"].to_numpy(dtype=float)
-    human_values = subset["Human_Predicted_Human_Rate"].to_numpy(dtype=float)
-    bars_unknown = ax.bar(
-        x - mean_width / 2,
-        unknown_values,
-        mean_width,
-        label="Unknown",
+    width = 0.34
+    neg_mean = [stats[model]["neg_mean"] for model in MODELS]
+    neg_sd = [stats[model]["neg_sd"] for model in MODELS]
+    pos_mean = [stats[model]["pos_mean"] for model in MODELS]
+    pos_sd = [stats[model]["pos_sd"] for model in MODELS]
+    error_kw = dict(linewidth=0.6, capsize=1.5, ecolor="#333333", zorder=4)
+    bars_neg = ax.bar(
+        x - width / 2,
+        neg_mean,
+        width,
+        label="Negative-control sequences",
         color="#0072B2",
         alpha=0.88,
         edgecolor="none",
         linewidth=0.0,
         zorder=3,
+        yerr=neg_sd,
+        error_kw=error_kw,
     )
-    bars_human = ax.bar(
-        x + mean_width / 2,
-        human_values,
-        mean_width,
-        label="Human",
+    bars_pos = ax.bar(
+        x + width / 2,
+        pos_mean,
+        width,
+        label="Human-infecting sequences",
         color="#E69F00",
         alpha=0.88,
         edgecolor="none",
         linewidth=0.0,
         zorder=3,
+        yerr=pos_sd,
+        error_kw=error_kw,
     )
-    value_label_offset = 0.025
-    for bars in (bars_unknown, bars_human):
-        for bar in bars:
+    value_label_offset = 0.030
+    for bars, sds in ((bars_neg, neg_sd), (bars_pos, pos_sd)):
+        for bar, sd in zip(bars, sds):
             height = bar.get_height()
             if np.isnan(height):
                 continue
-            is_tiny = 0 < abs(height) < 0.001
-            label_y = 0.030 if is_tiny else min(height + value_label_offset, 0.985)
             ax.text(
                 bar.get_x() + bar.get_width() / 2,
-                label_y,
+                min(height + sd + value_label_offset, 1.045),
                 format_percentage_label(height),
                 ha="center",
                 va="bottom",
@@ -518,11 +898,11 @@ def plot_sars_class_recall(df, out_path):
     ax.set_xticks(x)
     ax.set_xticklabels(MODELS, rotation=18, ha="right")
     ax.tick_params(axis="x", pad=0)
-    ax.set_ylim(0, 1.0)
+    ax.set_ylim(0, 1.08)
     ax.yaxis.set_major_formatter(PercentFormatter(xmax=1.0, decimals=0))
-    ax.set_ylabel("Class-wise recall", fontsize=AXIS_LABEL_SIZE, color=LABEL_COLOR)
+    ax.set_ylabel("Per-class accuracy", fontsize=AXIS_LABEL_SIZE, color=LABEL_COLOR)
     ax.set_title(
-        DATASET_DISPLAY_MAPPING["SARS-CoV-2"],
+        POST2018_DISPLAY_TITLE,
         fontsize=TITLE_FONT_SIZE,
         fontweight="normal",
         color=TEXT_COLOR,
@@ -542,23 +922,72 @@ def plot_sars_class_recall(df, out_path):
     plt.close(fig)
 
 
+# Run the post2018 evaluation from reference construction to figure output.
+def run_post2018_evaluation(n_replicates):
+    """Build the post-2018 reference set and produce the per-class accuracy outputs."""
+    os.makedirs(POST2018_OUTPUT_DIR, exist_ok=True)
+    groups, member_map = load_post2018_species_groups()
+    common_df = build_post2018_common_frame()
+    positives = build_post2018_positives(common_df, groups, member_map)
+    pool = build_post2018_negative_pool(common_df)
+    frames = load_post2018_prediction_frames()
+    covered_pool = post2018_coverage_filter(positives, pool, frames)
+
+    # Representative draw used by the figure; seed 123 samples from the fully
+    # covered pool so every reference row has all three model scores.
+    negatives = covered_pool.sample(
+        n=len(positives), random_state=POST2018_BASE_SEED).copy()
+    reference = build_post2018_reference(positives, negatives)
+    print(f"\n[POST2018] reference set: {len(reference)} rows "
+          f"({int((reference['compare_label'] == 1).sum())} positives / "
+          f"{int((reference['compare_label'] == 0).sum())} negatives, "
+          f"seed={POST2018_BASE_SEED})")
+
+    if n_replicates > 1:
+        print(f"\n[POST2018] {n_replicates} independent negative samplings from the "
+              f"covered pool ({len(covered_pool)}), seeds 123*10000+r ...")
+        rep = run_post2018_replicates(positives, covered_pool, frames, n_replicates)
+        summary = summarize_post2018_replicates(rep)
+        stats = post2018_stats_from_summary(summary)
+    else:
+        stats = post2018_stats_from_single(
+            evaluate_post2018_reference(reference, frames))
+
+    plot_path = os.path.join(
+        POST2018_OUTPUT_DIR, "ablation_post2018_per_class_accuracy.png")
+    plot_post2018_per_class_accuracy(stats, plot_path)
+    print(f"Saved post-2018 figure: {plot_path} and {os.path.splitext(plot_path)[0]}.pdf")
+    return stats
+
+
 # Plot error complementarity step used by this workflow.
 
 
 # Run the script workflow from data loading through output generation.
 def main():
+    parser = argparse.ArgumentParser(
+        description="Plot ablation results (All Future panel plus the post-2018 "
+                    "novel-set per-class accuracy panel)")
+    parser.add_argument(
+        "--replicates", type=int, default=1,
+        help="post-2018 negative-sampling replicates; 1 = single run (seed 123), "
+             "R>1 adds R independent draws (seeds 123*10000+r) and writes the "
+             "replicate/summary CSVs")
+    args = parser.parse_args()
+    if args.replicates < 1:
+        raise ValueError("--replicates must be >= 1")
+
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     df, fairness_df, aligned_by_dataset = build_aligned_ablation_table()
 
     csv_path = os.path.join(OUTPUT_DIR, "ablation_results_long.csv")
     fairness_path = os.path.join(OUTPUT_DIR, "ablation_fairness_check.csv")
     all_future_plot_path = os.path.join(OUTPUT_DIR, "ablation_all_future_f1_auc.png")
-    sars_plot_path = os.path.join(OUTPUT_DIR, "ablation_sars_class_recall.png")
 
     df.to_csv(csv_path, index=False)
     fairness_df.to_csv(fairness_path, index=False)
     plot_all_future_f1_auc(df, all_future_plot_path)
-    plot_sars_class_recall(df, sars_plot_path)
+    run_post2018_evaluation(args.replicates)
 
     print("=" * 68)
     print(f"Ablation plots generated with aligned IDs and threshold={THRESHOLD}")
@@ -566,7 +995,6 @@ def main():
     print(f"Saved table: {csv_path}")
     print(f"Saved fairness check: {fairness_path}")
     print(f"Saved All Future figure: {all_future_plot_path} and {os.path.splitext(all_future_plot_path)[0]}.pdf")
-    print(f"Saved SARS figure: {sars_plot_path} and {os.path.splitext(sars_plot_path)[0]}.pdf")
     print("\nFairness summary:")
     print(fairness_df.to_string(index=False))
 
