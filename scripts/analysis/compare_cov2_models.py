@@ -18,13 +18,16 @@ from sklearn.metrics import (
     accuracy_score, precision_score, recall_score, f1_score
 )
 
-# [OK] 代码开头已注释图幅尺寸和预计用途：各 plot_* 函数在创建 figure 前标注用途、尺寸变量和拼图间距
-# [OK] 最小字号 >= 6 pt，刻度/轴标 = 7/8 pt
-# [OK] 所有字号与线宽参数集中在文件顶部 rcParams / constants 块
-# [OK] 主次刻度均设置为朝内
-# [OK] 配色采用色盲友好、灰度可区分的 Okabe-Ito 风格色板
-# [OK] 导出为 300 dpi PDF，bbox_inches='tight'，pad_inches <= 0.02
-# [OK] 默认去除上/右边框
+# [OK] Figure sizes and intended use are annotated up front: every plot_*
+# function states its purpose, size variables, and panel spacing before the
+# figure is created
+# [OK] Minimum font size >= 6 pt; tick/axis labels = 7/8 pt
+# [OK] All font sizes and line widths are centralized in the rcParams /
+# constants block at the top of the file
+# [OK] Major and minor ticks are both set to point inward
+# [OK] Colors use a colorblind-safe, grayscale-distinguishable Okabe-Ito palette
+# [OK] Exported as 300 dpi PDF with bbox_inches='tight' and pad_inches <= 0.02
+# [OK] Top/right spines are removed by default
 
 # ================= Configuration =================
 # Paths (resolved against the repository data/output roots, consistent with
@@ -859,9 +862,9 @@ def plot_metrics_comparison(results, output_path):
         rotated_labels=label_layout['rotated'],
         extra_height_cm=0.2,
     )
-    # 预计用途：双栏拼图，第 1 张（共 6 张），建议拼图列数：2
-    # 当前尺寸：宽 fig_width_cm cm × 高 fig_height_cm cm（高宽比 fig_height_cm / fig_width_cm）
-    # 拼图时各子图留 2 mm 间距
+    # Intended use: two-column composite, panel 1 of 6; suggested composite columns: 2
+    # Current size: width fig_width_cm cm x height fig_height_cm cm (aspect ratio fig_height_cm / fig_width_cm)
+    # Leave a 2 mm gap between sub-panels when composing
     fig, axes = plt.subplots(
         2,
         2,
@@ -944,9 +947,9 @@ def plot_roc_curves(merged_df, model_columns, output_path):
     y_true = merged_df['label'].values
 
     fig_width_cm, fig_height_cm = choose_line_plot_size_cm(len(model_columns))
-    # 预计用途：单栏拼图，第 2 张（共 6 张），建议拼图列数：2
-    # 当前尺寸：宽 fig_width_cm cm × 高 fig_height_cm cm（高宽比 fig_height_cm / fig_width_cm）
-    # 拼图时各子图留 2 mm 间距
+    # Intended use: single-column composite, panel 2 of 6; suggested composite columns: 2
+    # Current size: width fig_width_cm cm x height fig_height_cm cm (aspect ratio fig_height_cm / fig_width_cm)
+    # Leave a 2 mm gap between sub-panels when composing
     fig, ax = plt.subplots(figsize=figure_size_from_cm_raw(fig_width_cm, fig_height_cm))
     style_nature_axes(ax, x_minor=True, y_minor=True)
 
@@ -1030,9 +1033,9 @@ def plot_pr_curves(merged_df, model_columns, output_path):
     y_true = merged_df['label'].values
 
     fig_width_cm, fig_height_cm = choose_line_plot_size_cm(len(model_columns))
-    # 预计用途：单栏拼图，第 3 张（共 6 张），建议拼图列数：2
-    # 当前尺寸：宽 fig_width_cm cm × 高 fig_height_cm cm（高宽比 fig_height_cm / fig_width_cm）
-    # 拼图时各子图留 2 mm 间距
+    # Intended use: single-column composite, panel 3 of 6; suggested composite columns: 2
+    # Current size: width fig_width_cm cm x height fig_height_cm cm (aspect ratio fig_height_cm / fig_width_cm)
+    # Leave a 2 mm gap between sub-panels when composing
     fig, ax = plt.subplots(figsize=figure_size_from_cm_raw(fig_width_cm, fig_height_cm))
     style_nature_axes(ax, x_minor=True, y_minor=True)
 
@@ -1112,9 +1115,9 @@ def plot_probability_distribution(merged_df, model_columns, output_path):
     panel_width_cm, panel_height_cm = choose_hist_panel_size_cm()
     fig_width_cm = min(DOUBLE_COLUMN_WIDTH_CM, compose_grid_span_cm(panel_width_cm, n_cols))
     fig_height_cm = probability_grid_height_cm(n_rows, panel_height_cm)
-    # 预计用途：双栏拼图，第 4 张（共 6 张），建议拼图列数：2
-    # 当前尺寸：宽 fig_width_cm cm × 高 fig_height_cm cm（高宽比 fig_height_cm / fig_width_cm）
-    # 拼图时各子图留 2 mm 间距
+    # Intended use: two-column composite, panel 4 of 6; suggested composite columns: 2
+    # Current size: width fig_width_cm cm x height fig_height_cm cm (aspect ratio fig_height_cm / fig_width_cm)
+    # Leave a 2 mm gap between sub-panels when composing
     fig = plt.figure(figsize=figure_size_from_cm(fig_width_cm, fig_height_cm))
     axes = fig.subplots(n_rows, n_cols, sharex=True)
     axes = np.atleast_1d(axes).flatten()
@@ -1249,9 +1252,9 @@ def plot_score_gap_comparison(merged_df, model_columns, output_path):
         MIN_HEIGHT_CM,
         MAX_HEIGHT_CM,
     )
-    # 预计用途：单栏拼图，第 5 张（共 6 张），建议拼图列数：1
-    # 当前尺寸：宽 fig_width_cm cm × 高 fig_height_cm cm（高宽比 fig_height_cm / fig_width_cm）
-    # 拼图时各子图留 2 mm 间距
+    # Intended use: single-column composite, panel 5 of 6; suggested composite columns: 1
+    # Current size: width fig_width_cm cm x height fig_height_cm cm (aspect ratio fig_height_cm / fig_width_cm)
+    # Leave a 2 mm gap between sub-panels when composing
     fig, ax = plt.subplots(figsize=figure_size_from_cm_raw(fig_width_cm, fig_height_cm))
     style_nature_axes(ax, x_minor=False, y_minor=True)
 
@@ -1350,9 +1353,9 @@ def plot_calibration_comparison(merged_df, model_columns, output_path):
     y_true = merged_df['label'].values
 
     fig_width_cm, fig_height_cm = choose_line_plot_size_cm(len(model_columns))
-    # 预计用途：单栏拼图，第 6 张（共 6 张），建议拼图列数：2
-    # 当前尺寸：宽 fig_width_cm cm × 高 fig_height_cm cm（高宽比 fig_height_cm / fig_width_cm）
-    # 拼图时各子图留 2 mm 间距
+    # Intended use: single-column composite, panel 6 of 6; suggested composite columns: 2
+    # Current size: width fig_width_cm cm x height fig_height_cm cm (aspect ratio fig_height_cm / fig_width_cm)
+    # Leave a 2 mm gap between sub-panels when composing
     fig, ax = plt.subplots(figsize=figure_size_from_cm(fig_width_cm, fig_height_cm))
     style_nature_axes(ax, x_minor=True, y_minor=True)
 
