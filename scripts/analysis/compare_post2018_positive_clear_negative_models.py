@@ -22,8 +22,9 @@ comparable subset:
   2. Negative samples: the legacy clear-negative species definition (species
      with no human label anywhere in the BERT-infect metadata and no human
      host record in Virus-Host DB), intersected with the ``label == 0`` rows
-     of ``common_subset_v2.csv`` (the common subset is built so that all 8
-     model score columns are non-NaN by construction).
+     of the bundled ``all_future_predictions.csv`` (the common comparable
+     subset is built so that all 8 model score columns are non-NaN by
+     construction).
 
 Positive-sample lineage
 -----------------------
@@ -44,8 +45,9 @@ Negative samples
 The species-level clear-negative definition is the one used by the legacy
 workflow (every label of the species in the BERT-infect metadata is non-human
 with no missing labels, and VHDB reports no human host).  Candidates are then
-intersected with the ``label == 0`` rows of ``common_subset_v2.csv`` through
-the ``virus_ID``/``base_id`` matching chain.  When the VHDB file is not
+intersected with the ``label == 0`` rows of the bundled
+``all_future_predictions.csv`` through the ``virus_ID``/``base_id`` matching
+chain.  When the VHDB file is not
 available the script falls back to the metadata-only definition and records
 that fact in the log.  Sampling uses the fixed seed ``RANDOM_SEED = 123`` and
 draws as many negatives as there are positives.
@@ -101,14 +103,16 @@ Under ``EVHOST_DATA_ROOT`` (default ``<repo>/data``; see ``data/README.md``):
   - ``bert_infect_dataset/000_supplementary_table_4.txt`` (required,
     external): BERT-infect SARS-CoV-2 metadata; second metadata source for
     the species mapping.
-  - ``common_subset_analysis/common_subset_v2.csv`` (required, upstream
-    research product, not redistributed): the common comparable subset with
-    ``virus_ID``, ``base_id``, ``label``, ``true_label`` and the 8 model
-    score columns.
-  - ``common_subset_analysis/post2018_emergence_analysis/post2018_species_table.csv``
-    (required, upstream research product, not redistributed): post-2018
-    species table with ``Species_group``, ``species_names_in_group`` and
-    ``truly_post_2018`` columns.
+  - ``all_future_predictions.csv`` (required, bundled; override with
+    ``EVHOST_COMMON_SUBSET``): the common comparable subset, 17 columns:
+    ``virus_ID``, ``refseq.id``, ``base_id``, ``Family``, ``Genus``,
+    ``Species``, ``label``, ``true_label``, the 8 model score columns
+    (``dnabert``, ``vibe``, ``deepac``, ``zoonotic_rank``, ``blast``,
+    ``kNN``, ``BioMLP_Fusion``, ``BioMLP_Binary``) and ``_match_src``.
+  - ``post2018_species_table.csv`` (required, bundled; override with
+    ``EVHOST_POST2018_SPECIES_TABLE``): post-2018 species table with
+    ``Species_group``, ``species_names_in_group`` and ``truly_post_2018``
+    columns.
   - ``external/vhdb/virushostdb.tsv`` (optional, external): Virus-Host DB
     lookup table; when absent the clear-negative definition falls back to
     metadata only.
@@ -216,11 +220,12 @@ METADATA_SOURCES = [
 ]
 VHDB_TSV = os.path.join(DATA_DIR, "external/vhdb/virushostdb.tsv")
 
-# Upstream research products (not redistributed with this repository).
-COMMON_SUBSET_CSV = os.path.join(DATA_DIR, "common_subset_analysis/common_subset_v2.csv")
-SPECIES_TABLE_CSV = os.path.join(
-    DATA_DIR, "common_subset_analysis/post2018_emergence_analysis/post2018_species_table.csv"
-)
+# Bundled common comparable subset (17 columns incl. the 8 model score
+# columns) and post-2018 species table, shipped inside the data directory.
+COMMON_SUBSET_CSV = os.environ.get(
+    "EVHOST_COMMON_SUBSET", os.path.join(DATA_DIR, "all_future_predictions.csv"))
+SPECIES_TABLE_CSV = os.environ.get(
+    "EVHOST_POST2018_SPECIES_TABLE", os.path.join(DATA_DIR, "post2018_species_table.csv"))
 
 # Optional legacy artifact of the former sarbecovirus workflow that this
 # script replaces; produced by a previous run of that workflow, not by any
@@ -718,7 +723,8 @@ def load_truly_post2018_groups():
 
 
 def build_common_species_groups() -> pd.DataFrame:
-    """Annotate each common_subset_v2.csv row with its species group.
+    """Annotate each bundled common-subset row (all_future_predictions.csv)
+    with its species group.
 
     Uses the same species pipeline as the upstream post-2018 analysis:
     metadata (tables 2 + 4) are mapped by virus_ID/base_id to Species, then
@@ -755,7 +761,7 @@ def build_common_species_groups() -> pd.DataFrame:
     df["Species_group"] = df["Species_canon"].map(
         lambda v: novel.derive_species_group(v) if isinstance(v, str) else "")
     df["label"] = pd.to_numeric(df["label"], errors="coerce")
-    print(f"[LOAD] common_subset_v2 with species groups: {len(df)} rows, "
+    print(f"[LOAD] common comparable subset with species groups: {len(df)} rows, "
           f"{int((df['label'] == 1).sum())} positives")
     return df
 
@@ -794,7 +800,8 @@ def load_post2018_positive_pool(common_df: pd.DataFrame, groups: list,
 
 def load_clear_negative_pool_from_common(common_df: pd.DataFrame,
                                          candidates: pd.DataFrame) -> pd.DataFrame:
-    """Intersect clear-negative candidates with common_subset_v2 label==0 rows.
+    """Intersect clear-negative candidates with the common subset's label==0
+    rows.
 
     The common subset is built so that all 8 model score columns are non-NaN
     by construction, so no extra per-model filtering is needed here.
@@ -1547,18 +1554,18 @@ def main() -> None:
         raise ValueError("--replicates must be >= 1")
 
     required = {
-        "common_subset_v2.csv (upstream research product)": COMMON_SUBSET_CSV,
-        "post2018_species_table.csv (upstream research product)": SPECIES_TABLE_CSV,
+        "all_future_predictions.csv (bundled common subset)": COMMON_SUBSET_CSV,
+        "post2018_species_table.csv (bundled)": SPECIES_TABLE_CSV,
         "000_supplementary_table_2.txt (BERT-infect supplement)": METADATA_PATH,
         "000_supplementary_table_4.txt (BERT-infect supplement)": SARS_META_TABLE4_PATH,
     }
     missing = [name for name, path in required.items() if not os.path.exists(path)]
     if missing:
         raise FileNotFoundError(
-            "Missing input files: " + ", ".join(missing) + ". Place the upstream "
-            "research tables under EVHOST_DATA_ROOT/common_subset_analysis/ and the "
-            "BERT-infect supplementary tables under EVHOST_DATA_ROOT/bert_infect_dataset/ "
-            "as documented in data/README.md.")
+            "Missing input files: " + ", ".join(missing) + ". The bundled tables "
+            "(all_future_predictions.csv, post2018_species_table.csv) live under "
+            "EVHOST_DATA_ROOT and the BERT-infect supplementary tables under "
+            "EVHOST_DATA_ROOT/bert_infect_dataset/ as documented in data/README.md.")
 
     print("=" * 80)
     print("Post-2018 Novel Positive vs Clear-Negative Future Model Comparison")

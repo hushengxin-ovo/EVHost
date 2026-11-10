@@ -51,3 +51,4 @@ data/*
 !data/test_metadata.csv
 !data/all_future_predictions.csv
 !data/sars_cov_2_predictions.csv
+!data/post2018_species_table.csv

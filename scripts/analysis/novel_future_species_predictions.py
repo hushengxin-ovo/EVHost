@@ -20,11 +20,7 @@ Cohort construction
     binary EVHost result table available, the mask requires all eight
     ``common_subset.MODEL_COLUMNS`` (six baselines, EVHost PU
     ``BioMLP_Fusion``, EVHost BC ``BioMLP_Binary``); without that table the
-    mask falls back to the seven columns actually analysed here. The cluster
-    revision this port follows (``common_subset_v2``; 15,735 rows / 6,748
-    positives, eight score columns all non-NaN) used the same construction at
-    an earlier data version, so exact counts depend on the supplied prediction
-    tables.
+    mask falls back to the seven columns actually analysed here.
 
 Species annotation and novelty definition
     Species names are still taken from the original metadata (BERT-infect

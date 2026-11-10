@@ -22,8 +22,8 @@ EVHOST_OUTPUT_ROOT; analysis-specific EVHOST_* variables take precedence):
   - results_future_binary_fusion_unified_biomlp/all_future_predictions.csv:
     EVHost(BC) future predictions, used when present.
   - external/ablation/...: BioMLP-only and embedding-only prediction tables.
-  - common_subset_analysis/post2018_emergence_analysis/post2018_species_table.csv
-    (EVHOST_POST2018_SPECIES_TABLE): post-2018 emergence species table; rows
+  - post2018_species_table.csv (bundled; override with
+    EVHOST_POST2018_SPECIES_TABLE): post-2018 emergence species table; rows
     with truly_post_2018 == "yes" define the positive species groups and their
     member species names.
   - bert_infect_dataset/000_supplementary_table_2.txt and
@@ -186,9 +186,7 @@ POST2018_OUTPUT_DIR = os.path.join(
 )
 POST2018_SPECIES_TABLE_PATH = os.environ.get(
     "EVHOST_POST2018_SPECIES_TABLE",
-    os.path.join(CONFIG["data_root"],
-                 "common_subset_analysis/post2018_emergence_analysis",
-                 "post2018_species_table.csv"),
+    os.path.join(CONFIG["data_root"], "post2018_species_table.csv"),
 )
 POST2018_CANDIDATES_PATH = os.environ.get(
     "EVHOST_POST2018_CANDIDATES",

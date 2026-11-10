@@ -13,6 +13,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   (22,167 records; 9,630 positives) rather than the full 36,025-row candidate
   pool. Values are unchanged for the retained records; one duplicated accession was
   de-duplicated. Documentation was updated accordingly.
+- Bundled `data/all_future_predictions.csv` is now the complete 17-column
+  common-subset frame (metadata, labels, six baseline score columns from the
+  BERT-Infect supplementary comparison table, and the EVHost
+  `BioMLP_Fusion`/`BioMLP_Binary` score columns), replacing the earlier
+  five-column result table; `data/post2018_species_table.csv` is now bundled;
+  the related `compare_post2018*` and ablation scripts default to these bundled
+  files.
 - `scripts/ablation/plot_ablation_results.py`: the sarbecovirus recall panel was
   replaced with a post-2018 per-class accuracy panel — positives are the five
   confirmed post-2018 human-emergence species groups (109 samples from the

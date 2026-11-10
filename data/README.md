@@ -1,8 +1,10 @@
 # EVHost data
 
 This directory contains (i) compact fixtures for the documented inference smoke
-test and (ii) two EVHost-generated prediction tables from the study. The original
-training data and the larger study-specific tables are not redistributed.
+test and (ii) the bundled study tables: the common comparable subset frame, the
+curated sarbecovirus prediction table, and the curated post-2018 species table.
+The original training data and the larger study-specific tables are not
+redistributed.
 
 ## Bundled files
 
@@ -11,19 +13,29 @@ training data and the larger study-specific tables are not redistributed.
 - **`test_embeddings.npz`**: pre-computed Evo2 embeddings with shape
   `(209, 1920)`.
 - **`test_features.npz`**: pre-computed genomic features (403 raw dimensions).
-- **`all_future_predictions.csv`**: EVHost(PU) predictions for the **22,167 records
-  of the common comparable subset** used for every cross-model result in the paper
-  (9,630 human-isolate positives and 12,537 other records). Columns are `ID`,
-  `true_label`, `pred`, `prob_human`, and `Host`; one record per accession. This is
-  the released result table, not the unfiltered candidate pool. Rebuilding the
-  common subset from scratch still requires the full external future-prediction
-  table and the comparison workbook (see *External analysis data* below).
+- **`all_future_predictions.csv`**: the complete **17-column common comparable
+  subset frame** for the **22,167 records** used for every cross-model result in
+  the paper (9,630 human-isolate positives and 12,537 other records); one record
+  per accession. Columns are `virus_ID`, `refseq.id`, `base_id`, `Family`,
+  `Genus`, `Species`, `label`, `true_label`, `dnabert`, `vibe`, `deepac`,
+  `zoonotic_rank`, `blast`, `kNN`, `BioMLP_Fusion`, `BioMLP_Binary`, and
+  `_match_src`. Of the eight score columns, the six baseline scores (`dnabert`,
+  `vibe`, `deepac`, `zoonotic_rank`, `blast`, `kNN`) are taken from the published
+  BERT-Infect supplementary comparison table, while `BioMLP_Fusion` and
+  `BioMLP_Binary` are this project's outputs. This bundled frame supersedes the
+  earlier five-column EVHost-only result table; the unfiltered candidate pool
+  remains external (see *External analysis data* below).
 - **`sars_cov_2_predictions.csv`**: EVHost(PU) predictions for the curated
   195-record sarbecovirus test set: 95 human-isolated SARS-CoV-2 sequences
   and 100 clear-negative future records. Columns are `ID`, `true_label`,
   `pred`, `prob_human`, and `test_group`; the first 95 rows are the positive
   group and the remaining 100 are the negative controls. At a 0.5 threshold
   EVHost calls 24/100 negative controls positive and misses 10/95 positives.
+- **`post2018_species_table.csv`**: author-curated table of confirmed post-2018
+  human-emergence species groups (`Species_group`, per-group row and positive
+  counts, member species names, `truly_post_2018`, and evidence notes); supplies
+  the positives for `compare_post2018_positive_clear_negative_models.py` and the
+  ablation post-2018 panel.
 
 The NumPy archives are non-executable containers. EVHost loads them without
 pickle support; do not enable pickle loading for untrusted files.
@@ -118,15 +130,15 @@ variable takes precedence.
 | `virushostdb.tsv` | Virus-Host DB lookup table | `external/vhdb/` |
 | `past.fasta` | Past sequence input | `bert_infect_dataset/` |
 | `future.fasta` | Future sequence input | `bert_infect_dataset/` |
-| `common_subset_v2.csv` | All-model common-subset score frame (all compared model scores non-null); negatives pool for the post-2018 comparison | `common_subset_analysis/` |
-| `post2018_species_table.csv` | Confirmed post-2018 human-emergence species groups; positives source for the post-2018 comparison and ablation panel | `common_subset_analysis/post2018_emergence_analysis/` |
 
 Comparison workflows may also read or create `all_future_predictions.csv`,
 `sars_cov_2_predictions.csv`, and `influenza_predictions.csv`. The bundled
-`data/all_future_predictions.csv` is the 22,167-record result table; scripts that
-reconstruct the common subset from scratch expect the *full* candidate-pool
-prediction table at `external/predictions/all_future_predictions.csv` instead,
-which is an external input and is not redistributed here. The same applies to
+`data/all_future_predictions.csv` is itself the complete common-subset frame and
+replaces the earlier five-column EVHost-only result table, so the common subset
+no longer has to be rebuilt from external score files. Reconstruct-from-scratch
+scripts (such as `novel_future_species_predictions.py`) still expect the *full*
+candidate-pool prediction table at `external/predictions/all_future_predictions.csv`,
+an external input that is not redistributed here. The same applies to
 `external/predictions/sars_cov_2_predictions.csv` and
 `external/predictions/influenza_predictions.csv`: these are the full prediction
 tables for the special subsets, **not** the bundled 195-record curated test set.
@@ -146,8 +158,9 @@ Use the following variables for paths outside their defaults:
 
 Analysis-specific variables include `EVHOST_ALL_FUTURE_EXCEL`,
 `EVHOST_ALL_FUTURE_PU_RESULTS`, `EVHOST_METADATA`, `EVHOST_VHDB_TSV`,
-`EVHOST_ALL_FUTURE_BINARY_RESULTS`, `EVHOST_POST2018_SPECIES_TABLE`,
-`EVHOST_POST2018_CANDIDATES`, `EVHOST_EMBEDDING_DIR`,
+`EVHOST_ALL_FUTURE_BINARY_RESULTS`, `EVHOST_COMMON_SUBSET`,
+`EVHOST_POST2018_SPECIES_TABLE`, `EVHOST_POST2018_CANDIDATES`,
+`EVHOST_EMBEDDING_DIR`,
 `EVHOST_FEATURE_CACHE_DIR`, and `EVHOST_HELDOUT_OUTPUT_DIR`. Some analysis
 scripts require additional upstream research dependencies.
 
