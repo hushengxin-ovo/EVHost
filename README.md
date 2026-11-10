@@ -2,7 +2,7 @@
 
 [![License](https://img.shields.io/badge/License-MIT-green)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue)](https://www.python.org/)
-[![CI](https://github.com/Adorably/EVHost/actions/workflows/ci.yml/badge.svg)](https://github.com/Adorably/EVHost/actions/workflows/ci.yml)
+[![CI](https://github.com/hushengxin-ovo/EVHost/actions/workflows/ci.yml/badge.svg)](https://github.com/hushengxin-ovo/EVHost/actions/workflows/ci.yml)
 
 EVHost is a research model for estimating whether a viral genome is likely to infect humans. It combines a 1,920-dimensional Evo2 sequence embedding with genomic features such as codon usage, dinucleotide composition, codon-pair bias, amino-acid composition, host adaptation, and zoonotic potential.
 
@@ -30,7 +30,7 @@ The bundled example uses pre-computed inputs. It requires Python 3.10 or newer, 
 ### Linux or macOS
 
 ```bash
-git clone https://github.com/Adorably/EVHost.git
+git clone https://github.com/hushengxin-ovo/EVHost.git
 cd EVHost
 python -m venv .venv
 source .venv/bin/activate
@@ -44,7 +44,7 @@ python examples/simple_prediction.py
 ### Windows PowerShell
 
 ```powershell
-git clone https://github.com/Adorably/EVHost.git
+git clone https://github.com/hushengxin-ovo/EVHost.git
 Set-Location EVHost
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -226,5 +226,5 @@ EVHost is released under the [MIT License](LICENSE). Upstream resources include 
 
 ## Support and contact
 
-- **Bug reports and feature requests:** open an issue on [GitHub Issues](https://github.com/Adorably/EVHost/issues).
+- **Bug reports and feature requests:** open an issue on [GitHub Issues](https://github.com/hushengxin-ovo/EVHost/issues).
 - **Citation, collaboration, and backbone-access inquiries:** hushengxinovo@student.pumc.edu.cn (see [CITATION.md](CITATION.md)).

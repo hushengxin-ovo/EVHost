@@ -85,7 +85,7 @@ with torch.no_grad():
 ### End-to-end pipeline (FASTA → prediction)
 
 ```bash
-git clone https://github.com/Adorably/EVHost.git
+git clone https://github.com/hushengxin-ovo/EVHost.git
 cd EVHost
 pip install -r requirements.txt
 bash models/download_models.sh
@@ -164,7 +164,7 @@ python scripts/predict_host.py \
 - **Backbone:** Evo2 (1B-parameter), fine-tuned on viral sequences for ~20 hours on a single NVIDIA H100 (4,688 optimization steps, sequence length 8,192, effective batch size 32, peak LR 1.5×10⁻⁵, min LR 1.5×10⁻⁶, 400 warm-up steps). The fine-tuned Evo2 backbone is **not** included in this checkpoint. See the **Biosafety & backbone release** section below.
 - **Fusion head:** trained for 40 epochs (final 15 used for checkpoint selection) with batch size 64, learning rates 3×10⁻⁵ (Evo2 projection) / 1×10⁻⁴ (fusion head) / 3×10⁻⁴ (BioMLP), weight decay 5×10⁻³, gradient clip 0.65.
 - **Objective:** positive-unlabeled (PU) learning with `nnPU` correction (β = 0.1). An architecture-matched binary-cross-entropy variant (EVHost(BC)) is also trained for direct comparison with baselines.
-- **Reproducibility:** see the [GitHub repository](https://github.com/Adorably/EVHost) for training scripts under `scripts/train/`. This open release does not include training setup artifacts; recreate them locally as needed for reproduction.
+- **Reproducibility:** see the [GitHub repository](https://github.com/hushengxin-ovo/EVHost) for training scripts under `scripts/train/`. This open release does not include training setup artifacts; recreate them locally as needed for reproduction.
 
 ## Biosafety & Backbone Release
 

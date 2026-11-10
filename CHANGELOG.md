@@ -43,5 +43,5 @@ Initial release.
 - Smoke test suite `tests/test_smoke.py` and a GitHub Actions CI workflow that byte-compiles `src`, `scripts`, and `examples` and runs the smoke tests on a Python 3.10/3.11 matrix.
 - Documentation set: `README.md`, `MODEL_CARD.md`, `CITATION.md`, `DATA_LICENSES.md`, `CONTRIBUTING.md`, and the `data/`, `models/`, and `examples/` READMEs.
 
-[Unreleased]: https://github.com/Adorably/EVHost/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/hushengxin-ovo/EVHost/compare/v0.1.0...HEAD
 [0.1.0]: Initial release

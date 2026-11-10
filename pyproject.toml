@@ -32,7 +32,7 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/Adorably/EVHost"
+Homepage = "https://github.com/hushengxin-ovo/EVHost"
 Model = "https://huggingface.co/Adorably/EVHost"
 
 [tool.setuptools.packages.find]

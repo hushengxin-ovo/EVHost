@@ -26,7 +26,7 @@ If you find a bug or have a feature request:
 ### 1. Clone and Install
 
 ```bash
-git clone https://github.com/Adorably/EVHost.git
+git clone https://github.com/hushengxin-ovo/EVHost.git
 cd EVHost
 pip install -r requirements.txt
 pip install -e .  # Install in editable mode

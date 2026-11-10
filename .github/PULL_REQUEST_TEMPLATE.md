@@ -16,7 +16,7 @@
 
 ## Checklist
 
-- [ ] I have read [CONTRIBUTING.md](https://github.com/Adorably/EVHost/blob/main/CONTRIBUTING.md) and follow the coding standards.
+- [ ] I have read [CONTRIBUTING.md](https://github.com/hushengxin-ovo/EVHost/blob/main/CONTRIBUTING.md) and follow the coding standards.
 - [ ] The code runs, and I have tested the change (relevant scripts, examples, or `tests/test_smoke.py` pass).
 - [ ] Documentation is updated where behavior changes (README, MODEL_CARD, or the `data/`, `models/`, `examples/` READMEs).
 - [ ] I have considered whether this change warrants a CHANGELOG entry and added one under "Unreleased" if it does.
