@@ -12,7 +12,7 @@ bash models/download_models.sh
 
 Or download manually from [Hugging Face](https://huggingface.co/Adorably/EVHost):
 
-- `evhost_best.pt` - Main model checkpoint (~500MB)
+- `evhost_best.pt` - Main model checkpoint (~5.6 MB)
 
 ## Model Details
 

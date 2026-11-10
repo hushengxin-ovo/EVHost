@@ -6,7 +6,7 @@ If you use EVHost in your research, please cite our paper:
 
 ```bibtex
 @article{hu2026evhost,
-  title={EVHost: Deep Learning for Viral Host Prediction using Evolutionary Language Models},
+  title={EVHost enables prediction of human-infecting viruses beyond known host associations},
   author={Hu, Shengxin and Fu, Haoyi and Ren, Lili and Wang, Jianwei and Li, Mingkun},
   journal={Preprint},
   year={2026},
