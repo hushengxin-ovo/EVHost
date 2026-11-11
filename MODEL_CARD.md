@@ -216,11 +216,11 @@ Taken from Figure 2d and Figure S3 of the paper: the post-2018 prediction set co
 
 ### Novel taxa
 
-Taken from Figure 3a of the paper: on a novel-taxon test set of 119 human-infecting sequences from 13 taxa absent from the pre-2018 training data, EVHost correctly identified 107 of 119 sequences (89.9%), spanning 11 of the 13 unseen taxa.
+Taken from Figure 3a of the paper: on a novel-taxon test set of 113 human-infecting sequences from taxa absent from the pre-2018 training data, EVHost correctly identified 101 (89.4%), spanning 6 of the 7 unseen taxa.
 
 ### Curated post-2018 emerging-virus set
 
-Taken from Figure 3b of the paper: a curated test set of 95 human-isolated SARS-CoV-2 sequences plus 100 post-2018 negative-control sequences with no documented evidence of human infection at either the strain or species level. At a decision threshold of 0.5, EVHost achieved a false-negative rate of 10.5% and a false-positive rate of 24%, whereas all comparator methods had a false-negative rate of 100%, with false-positive rates ranging from 1% to 59%.
+Taken from Figure 3b of the paper: a curated set of 109 human-infecting sequences from five viruses that emerged after 2018 (95 SARS-CoV-2, 10 Beiji nairovirus, 2 Human circovirus 1, 1 Langya virus, 1 Quebec polyomavirus) plus an equal number of clear-negative controls, resampled 100 times. EVHost achieved a false-negative rate of 11.0% and a mean false-positive rate of 28.5% ± 4.0% (mean ± s.d. across 100 samplings); comparator methods missed nearly all positives (false-negative rates 97.2%–100%), with mean false-positive rates ranging from 0.8% (zoonotic rank) to 48.4% (BERT-infect (ViBE)).
 
 ### Family holdout
 
@@ -236,13 +236,13 @@ Taken from Figure 4a of the paper (post-2018 prediction set, same PU objective):
 | Embedding-only | 0.812 | 0.754 |
 | BioMLP-only | 0.853 | 0.740 |
 
-Taken from Figure 4b of the paper (per-class accuracy on the curated emerging-virus test set of Figure 3b):
+Taken from Figure 4b of the paper (per-class accuracy on the curated emerging-virus set of Figure 3b, 100 samplings):
 
 | Variant | Human-infecting accuracy | Negative-control accuracy |
 |---------|--------------------------|---------------------------|
-| Full model | 89.5% | 76.0% |
-| BioMLP-only | 96.8% | 64.0% |
-| Embedding-only | 0.0% | 84.0% |
+| Full model | 89.0% | 71.5% |
+| BioMLP-only | 94.5% | 64.8% |
+| Embedding-only | 10.1% | 77.2% |
 
 ### Permutation importance
 
