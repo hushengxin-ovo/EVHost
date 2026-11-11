@@ -183,7 +183,7 @@ The values below come from the paper's post-2018 held-out prediction set, using 
 | EVHost (PU) | 0.755 | 0.987 | 0.611 | 0.870 |
 | EVHost (BC) | 0.887 | 0.895 | 0.879 | 0.950 |
 | BERT-infect (DNABERT) | 0.911 | 0.947 | 0.877 | 0.961 |
-| BERT-infect (VIBE) | 0.838 | 0.941 | 0.755 | 0.916 |
+| BERT-infect (ViBE) | 0.838 | 0.941 | 0.755 | 0.916 |
 | DeePaC-vir | 0.759 | 0.717 | 0.807 | 0.883 |
 | Zoonotic rank | 0.874 | 0.844 | 0.906 | 0.953 |
 | BLAST | 0.847 | 0.938 | 0.772 | 0.879 |

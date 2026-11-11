@@ -164,7 +164,7 @@ python scripts/predict_host.py \
 
 - **Backbone:** Evo2 (1B-parameter), fine-tuned on 52,357 complete viral genomes from C-RVDB with autoregressive next-token prediction (NVIDIA BioNeMo) for ~20 hours on a single NVIDIA H100 (4,688 optimization steps, sequence length 8,192, effective batch size 32, peak LR 1.5×10⁻⁵, min LR 1.5×10⁻⁶, 400 warm-up steps). The fine-tuned Evo2 backbone is **not** included in this checkpoint. See the **Biosafety & backbone release** section below.
 - **Fusion head:** trained with AdamW, batch size 64, weight decay 5×10⁻³; the final checkpoint is the lowest-validation-loss model from the last 15 epochs (both variants).
-- **EVHost (PU) optimization:** 40 epochs; learning rates 3×10⁻⁵ (Evo2 projection) / 3×10⁻⁴ (BioMLP) / 1×10⁻⁴ (fusion head); gradient clip 0.65; 3 epochs of linear warm-up followed by cosine annealing; dropout 0.35 (sequence branch), 0.30 (BioMLP), 0.40 (fusion head).
+- **EVHost (PU) optimization:** 40 epochs; learning rates 3×10⁻⁵ (Evo2 projection) / 3×10⁻⁴ (BioMLP) / 1×10⁻⁴ (fusion head); weight decay 5×10⁻³ (1×10⁻² for the Evo2 projection layer); gradient clip 0.65; 3 epochs of linear warm-up followed by cosine annealing; dropout 0.35 (sequence branch), 0.30 (BioMLP), 0.40 (fusion head).
 - **EVHost (BC) optimization:** architecture-matched binary-cross-entropy variant trained for 100 epochs; learning rates 5×10⁻⁵ (Evo2 projection) / 3×10⁻⁴ (BioMLP) / 1×10⁻⁴ (fusion head); gradient clip 0.8; 5 epochs of linear warm-up followed by cosine annealing; dropout 0.40 (sequence branch), 0.30 (BioMLP), 0.45 (fusion head).
 - **Objective:** positive-unlabeled (PU) learning with `nnPU` correction (β = 0.1). An architecture-matched binary-cross-entropy variant (EVHost(BC)) is also trained for direct comparison with baselines.
 - **Reproducibility:** see the [GitHub repository](https://github.com/hushengxin-ovo/EVHost) for training scripts under `scripts/train/`. This open release does not include training setup artifacts; recreate them locally as needed for reproduction.
@@ -200,7 +200,7 @@ Performance below is on the post-2018 held-out prediction set, using host-isolat
 | **EVHost (PU)** | 0.755 | **0.987** | 0.611 | 0.870 |
 | EVHost (BC) | 0.887 | 0.895 | 0.879 | 0.950 |
 | BERT-infect (DNABERT) | 0.911 | 0.947 | 0.877 | 0.961 |
-| BERT-infect (VIBE) | 0.838 | 0.941 | 0.755 | 0.916 |
+| BERT-infect (ViBE) | 0.838 | 0.941 | 0.755 | 0.916 |
 | DeePaC-vir | 0.759 | 0.717 | 0.807 | 0.883 |
 | Zoonotic rank | 0.874 | 0.844 | 0.906 | 0.953 |
 | BLAST | 0.847 | 0.938 | 0.772 | 0.879 |
@@ -216,11 +216,11 @@ Taken from Figure 2d and Figure S3 of the paper: the post-2018 prediction set co
 
 ### Novel taxa
 
-Taken from Figure 3a of the paper: on a novel-taxon test set of 113 human-infecting sequences from taxa absent from the pre-2018 training data, EVHost correctly identified 101 (89.4%), spanning 6 of the 7 unseen taxa.
+Taken from Figure 3a of the paper: on a novel-taxon test set of 119 human-infecting sequences from 13 taxa absent from the pre-2018 training data, EVHost correctly identified 107 of 119 sequences (89.9%), spanning 11 of the 13 unseen taxa.
 
 ### Curated post-2018 emerging-virus set
 
-Taken from Figure 3b of the paper: a curated set of 109 human-infecting sequences from five viruses that emerged after 2018 (95 SARS-CoV-2, 10 Beiji nairovirus, 2 Human circovirus 1, 1 Langya virus, 1 Quebec polyomavirus) plus an equal number of clear-negative controls, resampled 100 times. EVHost achieved a false-negative rate of 11.0% and a mean false-positive rate of 28.5% ± 4.0% (mean ± s.d. across 100 samplings); comparator methods missed nearly all positives (false-negative rates 97.2%–100%).
+Taken from Figure 3b of the paper: a curated test set of 95 human-isolated SARS-CoV-2 sequences plus 100 post-2018 negative-control sequences with no documented evidence of human infection at either the strain or species level. At a decision threshold of 0.5, EVHost achieved a false-negative rate of 10.5% and a false-positive rate of 24%, whereas all comparator methods had a false-negative rate of 100%, with false-positive rates ranging from 1% to 59%.
 
 ### Family holdout
 
@@ -236,13 +236,13 @@ Taken from Figure 4a of the paper (post-2018 prediction set, same PU objective):
 | Embedding-only | 0.812 | 0.754 |
 | BioMLP-only | 0.853 | 0.740 |
 
-Taken from Figure 4b of the paper (per-class accuracy on the curated emerging-virus set of Figure 3b, 100 samplings):
+Taken from Figure 4b of the paper (per-class accuracy on the curated emerging-virus test set of Figure 3b):
 
 | Variant | Human-infecting accuracy | Negative-control accuracy |
 |---------|--------------------------|---------------------------|
-| Full model | 89.0% | 71.5% |
-| BioMLP-only | 94.5% | 64.8% |
-| Embedding-only | 10.1% | 77.2% |
+| Full model | 89.5% | 76.0% |
+| BioMLP-only | 96.8% | 64.0% |
+| Embedding-only | 0.0% | 84.0% |
 
 ### Permutation importance
 
@@ -252,7 +252,7 @@ Taken from Figure 4c of the paper: permuting codon-pair bias produced the larges
 
 - **Host label noise.** Host-isolate labels from NCBI/VHDB are incomplete and biased toward well-studied zoonoses. Both EVHost variants may under-predict human host probability for viruses with sparse surveillance records (especially non-mammalian reservoirs).
 - **Taxonomic coverage.** Trained on 26 viral families; performance on families outside this set (e.g., bacteriophages, plant viruses) is unvalidated.
-- **Length dependence.** Evo2 embeddings are computed at 8,192-token context. Sequences substantially shorter or longer are truncated/aggregated by the upstream embedding script, which may degrade performance.
+- **Length dependence.** Evo2 embeddings are computed at 8,192-token context. Sequences longer than the context limit are split into overlapping windows (8,192 nt with 1,024-nt overlap) and aggregated by equal-weight averaging in the upstream embedding script, which may degrade performance for very long genomes.
 - **Temporal drift.** The post-2018 test set is used for headline metrics, but viral evolution outpaces any fixed model. Periodic re-evaluation is required.
 - **Confirmation bias from PU learning.** The PU-trained variant optimistically assumes the unlabeled set is mostly negative; for surveillance use, prefer the (BC) variant if false-positive cost is high.
 - **Backbone-induced embedding shift.** Because the public Evo2 1b is used by the bundled end-to-end pipeline rather than the viruses-fine-tuned backbone, downstream embeddings differ from the published setup. Absolute scores may shift by a few points; relative rankings should be preserved.
