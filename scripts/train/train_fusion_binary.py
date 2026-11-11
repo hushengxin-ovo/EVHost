@@ -1,10 +1,13 @@
+# Data provenance: 000_supplementary_table_2.txt and 000_supplementary_table_4.txt are supplementary materials from the BERT-infect publication.
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
 Train the EVHost fusion classifier with binary supervision.
 
-Inputs are mean-pooled Evo2 embeddings, genomic feature caches, and corrected
-metadata labels. The model architecture matches the nnPU fusion model.
+Inputs are mean-pooled Evo2 embeddings, genomic feature caches, and metadata
+labels from the BERT-infect past subset (000_supplementary_table_2.txt,
+skiprows=4, dataset == 'past'), the same source as the nnPU training script.
+The model architecture matches the nnPU fusion model.
 """
 
 import os
@@ -32,7 +35,7 @@ from evhost.utils import (
 CONFIG = get_config()
 
 # Workflow overview:
-# 1. Load corrected labels, embeddings, and genomic feature caches.
+# 1. Load past embeddings, metadata labels, and genomic feature caches.
 # 2. Train the same fusion architecture with binary cross-entropy.
 # 3. Save selected checkpoints and evaluation outputs.
 
@@ -64,8 +67,8 @@ from sklearn.metrics import (
 
 
 # Input data, checkpoint, and output paths. Update these entries when using a new dataset.
-DATA_PATH = os.path.join(CONFIG["data_root"], "corrected_dataset_vhdb/corrected_all.tsv")
-OUTPUT_DIR = os.path.join(CONFIG["output_root"], "results_binary_meanpool_fusion_biomlp_corrected")
+DATA_PATH = os.path.join(CONFIG["data_root"], "bert_infect_dataset/000_supplementary_table_2.txt")
+OUTPUT_DIR = os.path.join(CONFIG["output_root"], "results_unified_fusion_with_biomlp_binary")
 
 
 EMBEDDING_DIR = os.path.join(CONFIG["data_root"], "embeddings")
@@ -125,6 +128,9 @@ VAL_YEAR_END = 2016
 RANDOM_SEED = 42
 
 
+SARS_COV2_META_PATH = os.path.join(CONFIG["data_root"], "bert_infect_dataset/000_supplementary_table_4.txt")
+SARS_EMB_PATH = os.path.join(EMBEDDING_DIR, "sarbecovirus_future/future_embeddings.npz")
+
 CLASS_NAMES = ["Non-Human", "Human"]
 
 
@@ -144,27 +150,15 @@ def load_embeddings_and_labels():
 
 
     print(f"[2/3] Loading labels from: {DATA_PATH}")
-    if DATA_PATH.endswith(".tsv"):
-        df = pd.read_csv(DATA_PATH, sep='\t', low_memory=False)
-    else:
-        df = pd.read_csv(DATA_PATH, sep='\t', skiprows=4, encoding='latin-1', low_memory=False)
-    if 'Species' in df.columns:
-        df['Species'] = df['Species'].astype(str).str.strip()
-        df = df[df['Species'] != 'Unknown'].copy()
-    if 'Host' in df.columns:
-        df['Host'] = df['Host'].astype(str).str.strip()
+    df = pd.read_csv(DATA_PATH, sep='\t', skiprows=4, encoding='latin-1', low_memory=False)
+    df['Species'] = df['Species'].astype(str).str.strip()
+    df['Host'] = df['Host'].astype(str).str.strip()
+    df = df[df['Species'] != 'Unknown'].copy()
 
     if 'dataset' in df.columns:
-        df = df[df['dataset'].astype(str).str.lower() == 'past'].copy()
+        df = df[df['dataset'] == 'past'].copy()
 
-    if 'label' in df.columns:
-        df['label'] = pd.to_numeric(df['label'], errors='coerce').fillna(0).astype(int)
-    elif 'label_corrected' in df.columns:
-        df['label'] = pd.to_numeric(df['label_corrected'], errors='coerce').fillna(0).astype(int)
-    elif 'Host' in df.columns:
-        df['label'] = df['Host'].apply(lambda h: 1 if 'human' in str(h).lower() or 'homo sapiens' in str(h).lower() else 0)
-    else:
-        raise ValueError("No usable label column found in corrected dataset.")
+    df['label'] = df['Host'].apply(lambda h: 1 if 'human' in str(h).lower() or 'homo sapiens' in str(h).lower() else 0)
 
 
     if 'collection_year' in df.columns:
@@ -194,22 +188,17 @@ def load_embeddings_and_labels():
             return None
         df['year'] = df['Collection_Date'].apply(extract_year)
 
-    id_col = 'ID' if 'ID' in df.columns else df.columns[0]
+    id_col = df.columns[0]
     id_to_label = dict(zip(df[id_col].astype(str), df['label']))
     id_to_year = dict(zip(df[id_col].astype(str), df['year']))
-    def lookup_with_base(mapping, seq_id_str):
-        value = mapping.get(seq_id_str)
-        if value is None:
-            value = mapping.get(seq_id_str.split('.')[0])
-        return value
 
 
     print(f"[3/3] Matching IDs...")
     labels, years, valid_indices, valid_ids = [], [], [], []
     for i, seq_id in enumerate(ids):
         seq_id_str = str(seq_id)
-        label = lookup_with_base(id_to_label, seq_id_str)
-        year = lookup_with_base(id_to_year, seq_id_str)
+        label = id_to_label.get(seq_id_str) or id_to_label.get(seq_id_str.split('.')[0])
+        year = id_to_year.get(seq_id_str) or id_to_year.get(seq_id_str.split('.')[0])
         if label is not None and year is not None:
             labels.append(label)
             years.append(year)
@@ -241,15 +230,73 @@ def load_embeddings_and_labels():
     return splits
 
 
+# Load SARS-CoV-2-related evaluation data.
+def load_sars_data(cpb_mean, cpb_std, non_cpb_mean, non_cpb_std):
+    """Load SARS-CoV-2-related evaluation data."""
+    print("\n[SARS] Loading SARS-CoV-2 data...")
+
+    if not os.path.exists(SARS_EMB_PATH):
+        print(f"  [WARNING] SARS embedding not found: {SARS_EMB_PATH}")
+        return None
+
+    sars_data = np.load(SARS_EMB_PATH)
+    embeddings = sars_data['embeddings']  # (N, 1920)
+    ids = sars_data['ids']
+
+    if not os.path.exists(SARS_COV2_META_PATH):
+        print(f"  [WARNING] SARS meta not found: {SARS_COV2_META_PATH}")
+        return None
+
+    sars_meta = pd.read_csv(SARS_COV2_META_PATH, sep='\t', skiprows=4, encoding='latin-1')
+    sars_meta = sars_meta.rename(columns={'Accession': 'ID', 'host_label': 'true_label'})
+    id_to_label = dict(zip(sars_meta['ID'].astype(str), sars_meta['true_label']))
+    labels = np.array([id_to_label.get(str(sid), id_to_label.get(str(sid).split('.')[0], 0)) for sid in ids])
+
+    print(f"  SARS-CoV-2: {len(labels)} samples (Human: {labels.sum()})")
+
+    # Bio features
+    sars_feature_path = os.path.join(NEW_FEATURE_CACHE_DIR, "sars_features_with_ids.pkl")
+    print(f"  [SARS] Loading bio features for SARS-CoV-2 from: {sars_feature_path}")
+    sars_features = load_bio_features_by_ids(sars_feature_path, [str(s) for s in ids])
+    sars_cpb, sars_non_cpb = concat_bio_features(sars_features)
+    sars_cpb_norm = normalize_bio(sars_cpb, cpb_mean, cpb_std)
+    sars_non_cpb_norm = normalize_bio(sars_non_cpb, non_cpb_mean, non_cpb_std)
+
+    return {
+        'embeddings': torch.from_numpy(embeddings).float(),
+        'cpb_feats': torch.from_numpy(sars_cpb_norm).float(),
+        'non_cpb_feats': torch.from_numpy(sars_non_cpb_norm).float(),
+        'labels': labels,
+        'ids': [str(s) for s in ids],
+    }
+
+
+# Run model inference for SARS-CoV-2-related sequences.
+def predict_sars(model, sars_data, device):
+    """Run model inference for SARS-CoV-2-related sequences."""
+    model.eval()
+    dataset = torch.utils.data.TensorDataset(
+        sars_data['embeddings'], sars_data['cpb_feats'], sars_data['non_cpb_feats'],
+    )
+    loader = torch.utils.data.DataLoader(dataset, batch_size=BATCH_SIZE)
+    all_probs = []
+    with torch.no_grad():
+        for emb, cpb, non_cpb in loader:
+            logits = model(emb.to(device), cpb.to(device), non_cpb.to(device))
+            all_probs.extend(torch.sigmoid(logits).cpu().numpy())
+    return np.array(all_probs)
+
+
 # Train the model and return checkpoints, metrics, and predictions.
 def train_model(
     model: FusionClassifier,
     train_loader: torch.utils.data.DataLoader,
     val_loader: torch.utils.data.DataLoader,
+    sars_data: Optional[Dict],
     epochs: int, weight_decay: float, warmup_epochs: int,
     device: str,
     checkpoint_dir: Optional[str] = None,
-) -> Tuple[nn.Module, float, Dict]:
+) -> Tuple[nn.Module, float, Dict, Optional[Dict], float, float, float]:
     """Train the model and return checkpoints, metrics, and predictions."""
     model = model.to(device)
 
@@ -289,6 +336,7 @@ def train_model(
 
     best_val_loss, best_val_auc, best_state, best_epoch = float('inf'), 0.0, None, 0
     stable_state, stable_epoch, stable_val_auc, stable_composite = None, 0, 0.0, -float('inf')
+    best_sars_score, best_sars_state, best_sars_auc, best_sars_gap = -float('inf'), None, 0.5, 0.0
     history = {'train_loss': [], 'val_loss': [], 'val_auc': [], 'val_f1': [], 'val_composite': []}
 
     print(f"\n[TRAIN] MeanPool Fusion Binary (val_loss selection)")
@@ -338,6 +386,25 @@ def train_model(
         val_composite = 0.6 * val_auc + 0.4 * val_f1
 
 
+        sars_auc, sars_gap = 0.5, 0
+        if sars_data is not None:
+            try:
+                sars_probs = predict_sars(model, sars_data, device)
+                sars_probs = np.nan_to_num(sars_probs, nan=0.5)
+                sars_labels = sars_data['labels']
+                if len(np.unique(sars_labels)) > 1:
+                    sars_auc = roc_auc_score(sars_labels, sars_probs)
+                human_prob = sars_probs[sars_labels == 1].mean() if (sars_labels == 1).sum() > 0 else 0
+                nonhuman_prob = sars_probs[sars_labels == 0].mean() if (sars_labels == 0).sum() > 0 else 0
+                sars_gap = human_prob - nonhuman_prob
+                sars_score = (sars_gap * 20 + (sars_auc - 0.5) * 2) if sars_gap > 0 else (sars_gap * 5 + (sars_auc - 0.5))
+                if sars_score > best_sars_score:
+                    best_sars_score = sars_score
+                    best_sars_state = {k: v.cpu().clone() for k, v in model.state_dict().items()}
+                    best_sars_auc, best_sars_gap = sars_auc, sars_gap
+            except Exception as e:
+                print(f"    Warning: SARS evaluation failed: {e}")
+
         history['train_loss'].append(train_loss)
         history['val_loss'].append(val_loss)
         history['val_auc'].append(val_auc)
@@ -374,6 +441,7 @@ def train_model(
                     'epoch': ep, 'model_state_dict': stable_state,
                     'val_auc': val_auc, 'val_f1': val_f1, 'val_composite': val_composite,
                     'val_loss': val_loss, 'cv': cv,
+                    'sars_auc': sars_auc, 'sars_gap': sars_gap,
                 }, os.path.join(checkpoint_dir, "checkpoint_stable.pt"))
 
         stable_tag = " ★STABLE" if is_stable else ""
@@ -381,6 +449,7 @@ def train_model(
             print(f"  Epoch {ep:3d} | loss={train_loss:.4f} | val_loss={val_loss:.4f} | val_auc={val_auc:.4f} | val_f1={val_f1:.4f} | P={val_precision:.4f} R={val_recall:.4f}")
             best_loss_text = f"{best_val_loss:.4f}@{best_epoch}" if best_state is not None else "N/A"
             print(f"            | composite={val_composite:.4f} | best_val_loss={best_loss_text}{selected_tag}")
+            print(f"            | SARS AUC={sars_auc:.4f}, Gap={sars_gap:.4f}")
 
 
     if best_state is not None:
@@ -389,7 +458,7 @@ def train_model(
     else:
         print(f"\n[TRAIN] WARNING: No model selected from stable tail, using last epoch weights")
 
-    return model, best_val_auc, history
+    return model, best_val_auc, history, best_sars_state, best_sars_score, best_sars_auc, best_sars_gap
 
 
 # ================= Main =================
@@ -398,7 +467,7 @@ def main():
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     print(f"[INFO] Device: {device}")
-    print(f"[INFO] Mode: MeanPool Fusion Binary Classification (BCE, corrected labels)")
+    print(f"[INFO] Mode: MeanPool Fusion Binary Classification (BCE)")
 
 
     print("\n" + "="*60)
@@ -412,7 +481,8 @@ def main():
     print("="*60)
     all_ids = splits['train']['ids'] + splits['val']['ids'] + splits['test']['ids']
     past_feature_path = os.path.join(NEW_FEATURE_CACHE_DIR, "past_features_with_ids.pkl")
-    bio_features = load_bio_features_by_ids(all_ids, past_feature_path, "all_past")
+    print(f"  Loading bio features for all_past from: {past_feature_path}")
+    bio_features = load_bio_features_by_ids(past_feature_path, all_ids)
     cpb_all, non_cpb_all = concat_bio_features(bio_features)
 
     n_train = len(splits['train']['ids'])
@@ -435,8 +505,12 @@ def main():
 
 
     print("\n" + "="*60)
-    print("Step 3: Using corrected dataset only")
+    print("Step 3: Loading SARS-CoV-2 data")
     print("="*60)
+    sars_data = load_sars_data(cpb_mean, cpb_std, non_cpb_mean, non_cpb_std)
+    if sars_data is not None:
+        print(f"  SARS-CoV-2: {len(sars_data['labels'])} samples (Human: {sars_data['labels'].sum()})")
+
 
     print("\n" + "="*60)
     print("Step 4: Training")
@@ -463,11 +537,14 @@ def main():
         evo_dropout=EVO_DROPOUT, head_dropout=HEAD_DROPOUT, bio_dropout=BIO_DROPOUT,
     )
 
-    model, best_val_auc, history = train_model(
-        model, train_loader, val_loader,
+    model, best_val_auc, history, best_sars_state, best_sars_score, best_sars_auc, best_sars_gap = train_model(
+        model, train_loader, val_loader, sars_data,
         EPOCHS, WEIGHT_DECAY, WARMUP_EPOCHS, device,
         checkpoint_dir=checkpoint_dir,
     )
+
+    if best_sars_state is not None:
+        print(f"\n  Best SARS model: Score={best_sars_score:.4f}, AUC={best_sars_auc:.4f}, Gap={best_sars_gap:.4f}")
 
     print("\n" + "="*60)
     print("Step 5: Saving models")
@@ -482,6 +559,11 @@ def main():
         'non_cpb_mean': non_cpb_mean, 'non_cpb_std': non_cpb_std,
     }
     torch.save(save_dict, os.path.join(OUTPUT_DIR, "evhost_best.pt"))
+
+    if best_sars_state is not None:
+        save_dict_sars = dict(save_dict)
+        save_dict_sars['model_state_dict'] = best_sars_state
+        torch.save(save_dict_sars, os.path.join(OUTPUT_DIR, "fusion_classifier_sars_best.pt"))
 
     print("\n" + "="*60)
     print("Step 6: Final Evaluation")
@@ -503,6 +585,12 @@ def main():
     print(f"\nTEST SET RESULTS (threshold={optimal_threshold:.2f})")
     test_metrics_opt = evaluate(y_test, test_pred_opt, test_probs, optimal_threshold, CLASS_NAMES)
 
+    if sars_data is not None:
+        sars_probs_final = predict_sars(model, sars_data, device)
+        sars_probs_final = np.nan_to_num(sars_probs_final, nan=0.5)
+        print("\nSARS-CoV-2 RESULTS")
+        evaluate(sars_data['labels'], (sars_probs_final >= optimal_threshold).astype(int), sars_probs_final, optimal_threshold, CLASS_NAMES)
+
     def print_calibration_stats(name, y_true, y_prob):
         human_probs = y_prob[y_true == 1]
         nonhuman_probs = y_prob[y_true == 0]
@@ -511,6 +599,8 @@ def main():
 
     print_calibration_stats("Train", y_train, train_probs)
     print_calibration_stats("Test", y_test, test_probs)
+    if sars_data is not None:
+        print_calibration_stats("SARS-CoV-2", sars_data['labels'], sars_probs_final)
 
     save_dict['optimal_threshold'] = optimal_threshold
     save_dict['model_state_dict'] = val_best_state
@@ -523,6 +613,10 @@ def main():
         {'Split': 'Test', 'Threshold': 0.5, 'AUC': test_metrics['auc'], 'F1': test_metrics['f1']},
         {'Split': 'Test_Optimal', 'Threshold': optimal_threshold, 'AUC': test_metrics_opt['auc'], 'F1': test_metrics_opt['f1']},
     ]
+    if sars_data is not None:
+        sars_auc_final = roc_auc_score(sars_data['labels'], sars_probs_final) if len(np.unique(sars_data['labels'])) > 1 else 0.5
+        results_rows.append({'Split': 'SARS-CoV-2', 'Threshold': optimal_threshold, 'AUC': sars_auc_final,
+                             'F1': f1_score(sars_data['labels'], (sars_probs_final >= optimal_threshold).astype(int), zero_division=0)})
     pd.DataFrame(results_rows).to_csv(os.path.join(OUTPUT_DIR, "results.csv"), index=False)
     pd.DataFrame(history).to_csv(os.path.join(OUTPUT_DIR, "training_history.csv"), index=False)
 
@@ -534,6 +628,12 @@ def main():
     ]:
         pd.DataFrame({'ID': ids_s, 'true_label': y_t, 'pred': pred, 'prob_human': probs}).to_csv(
             os.path.join(OUTPUT_DIR, f"{name}_predictions.csv"), index=False)
+
+    if sars_data is not None:
+        pd.DataFrame({
+            'ID': sars_data['ids'], 'true_label': sars_data['labels'],
+            'pred': (sars_probs_final >= optimal_threshold).astype(int), 'prob_human': sars_probs_final,
+        }).to_csv(os.path.join(OUTPUT_DIR, "sars_predictions.csv"), index=False)
 
     print(f"\n[SAVE] Results saved to: {OUTPUT_DIR}")
     print("\n" + "="*60)

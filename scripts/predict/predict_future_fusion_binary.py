@@ -1,3 +1,4 @@
+# Data provenance: 000_supplementary_table_2.txt, 000_supplementary_table_3.txt, and 000_supplementary_table_4.txt are supplementary materials from the BERT-infect publication.
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
@@ -23,8 +24,8 @@ CONFIG = get_config()
 
 # Workflow overview:
 # 1. Load the trained binary fusion checkpoint and normalization statistics.
-# 2. Align corrected future metadata, embeddings, and genomic features by sequence ID.
-# 3. Write prediction tables and score-distribution plots.
+# 2. Align future metadata, embeddings, and genomic features by sequence ID.
+# 3. Write prediction tables for all future, SARS-CoV-2-related, and influenza sets.
 
 os.environ["CUDA_VISIBLE_DEVICES"] = "0"
 
@@ -37,13 +38,13 @@ from typing import Dict, List, Tuple, Optional
 
 # ================= Configuration =================
 # Input data, checkpoint, and output paths. Update these entries when using a new dataset.
-BINARY_MODEL_DIR = os.path.join(CONFIG["output_root"], "results_binary_meanpool_fusion_biomlp_corrected")
+BINARY_MODEL_DIR = os.path.join(CONFIG["output_root"], "results_unified_fusion_with_biomlp_binary")
 PUBLIC_MODEL_PATH = os.path.join(BINARY_MODEL_DIR, "evhost_best.pt")
 LEGACY_MODEL_PATH = os.path.join(BINARY_MODEL_DIR, "fusion_classifier_val_best.pt")
 VAL_BEST_PATH = PUBLIC_MODEL_PATH if os.path.exists(PUBLIC_MODEL_PATH) else LEGACY_MODEL_PATH
 
-# Corrected metadata path
-DATA_PATH = os.path.join(CONFIG["data_root"], "corrected_dataset_vhdb/corrected_future.tsv")
+# Metadata paths
+DATA_PATH = os.path.join(CONFIG["data_root"], "bert_infect_dataset/000_supplementary_table_2.txt")
 SARS_COV2_META_PATH = os.path.join(CONFIG["data_root"], "bert_infect_dataset/000_supplementary_table_4.txt")
 INFLUENZA_META_PATH = os.path.join(CONFIG["data_root"], "bert_infect_dataset/000_supplementary_table_3.txt")
 
@@ -57,7 +58,7 @@ INFLUENZA_EMB_PATH = os.path.join(EMBEDDING_DIR, "influenza_virus_future/future_
 NEW_FEATURE_CACHE_DIR = os.path.join(CONFIG["data_root"], "features")
 
 # Output
-OUTPUT_DIR = os.path.join(CONFIG["output_root"], "results_future_binary_meanpool_fusion_biomlp_corrected")
+OUTPUT_DIR = os.path.join(CONFIG["output_root"], "results_future_binary_fusion_unified_biomlp")
 
 # Model architecture (must match training)
 # Feature and model dimensions. These values must match the generated caches and checkpoints.
@@ -92,8 +93,35 @@ CLASS_NAMES = ["Non-Human", "Human"]
 
 # ================= Data Loading =================
 
+# Load genomic features for the given IDs from one or more feature caches.
+def load_features_compat(seq_ids, feature_cache_path, dataset_name=""):
+    """Load bio features by sequence ID from one or more feature caches.
+
+    Adapts the legacy multi-cache call convention (seq_ids, cache_path(s),
+    dataset_name, dimension constants) to the packaged signature
+    ``evhost.utils.load_bio_features_by_ids(cache_path, seq_ids, verbose)``.
+    When several caches are given, a sample keeps the features from the first
+    cache in which it is found; unmatched samples stay zero-filled.
+    """
+    if not isinstance(feature_cache_path, (list, tuple)):
+        return load_bio_features_by_ids(feature_cache_path, seq_ids)
+
+    merged = None
+    for path in feature_cache_path:
+        loaded = load_bio_features_by_ids(path, seq_ids, verbose=False)
+        if merged is None:
+            merged = loaded
+            continue
+        for key, block in loaded.items():
+            unmatched = ~np.any(merged[key] != 0, axis=-1)
+            merged[key][unmatched] = block[unmatched]
+
+    print(f"  [FEATURES] {dataset_name}: merged features from {len(feature_cache_path)} caches")
+    return merged
+
+
 # Load future dataset.
-def load_future_dataset(emb_path, meta_path, feature_cache_path,
+def load_future_dataset(emb_path, meta_sources, feature_cache_path,
                          cpb_mean, cpb_std, non_cpb_mean, non_cpb_std, dataset_name="Future"):
     """Load future dataset."""
     print(f"\n  Loading {dataset_name}...")
@@ -101,103 +129,23 @@ def load_future_dataset(emb_path, meta_path, feature_cache_path,
     if not os.path.exists(emb_path):
         print(f"  [WARNING] Embedding file not found: {emb_path}")
         return None
-    if not os.path.exists(meta_path):
-        print(f"  [WARNING] Corrected metadata not found: {meta_path}")
-        return None
 
     data = np.load(emb_path)
     embeddings = data['embeddings']
     ids = [str(s) for s in data['ids']]
     print(f"  Loaded {len(ids)} embeddings from {emb_path}")
 
-    meta = pd.read_csv(meta_path, sep='\t', low_memory=False)
-    id_col = 'ID' if 'ID' in meta.columns else ('Accession' if 'Accession' in meta.columns else meta.columns[0])
-    label_col = 'label' if 'label' in meta.columns else ('label_corrected' if 'label_corrected' in meta.columns else None)
-    host_col = 'Host' if 'Host' in meta.columns else None
-    if label_col is None:
-        raise ValueError(f"No label column found in corrected metadata: {meta_path}")
-
-    id_to_label, id_to_host = {}, {}
-    for _, row in meta.iterrows():
-        sid = str(row[id_col]).strip()
-        if not sid or sid == 'nan':
-            continue
-        lbl = row[label_col]
-        if pd.notna(lbl):
-            id_to_label[sid] = int(lbl)
-            id_to_label[sid.split('.')[0]] = int(lbl)
-        if host_col and host_col in meta.columns:
-            host = str(row[host_col]).lower() if pd.notna(row[host_col]) else 'unknown'
-            id_to_host[sid] = host
-            id_to_host[sid.split('.')[0]] = host
-
-    matched_ids, matched_indices, labels, hosts = [], [], [], []
-    for i, sid in enumerate(ids):
-        lbl = id_to_label.get(sid)
-        if lbl is None:
-            lbl = id_to_label.get(sid.split('.')[0])
-        if lbl is None:
-            continue
-        host = id_to_host.get(sid, id_to_host.get(sid.split('.')[0], 'unknown'))
-        matched_indices.append(i)
-        matched_ids.append(sid)
-        labels.append(int(lbl))
-        hosts.append(host if host and host != 'nan' else 'unknown')
-    if not matched_indices:
-        print(f"  [WARNING] No IDs from {emb_path} matched corrected metadata")
-        return None
-    embeddings = embeddings[matched_indices]
-    labels = np.array(labels)
-    ids = matched_ids
-
-    print(f"  {dataset_name}: matched {len(labels)}/{len(data['ids'])} samples (Human: {int(labels.sum())})")
-
-    # Bio features
-    features = load_bio_features_by_ids(ids, feature_cache_path, dataset_name,
-                                        CPB_DIM, CUB_DIM, DINUC_DIM, AA_FREQ_DIM,
-                                        BRIDGE_DINUC_DIM, ADAPTATION_DIM, ZOONOTIC_DIM)
-    cpb = normalize_bio(features['cpb'], cpb_mean, cpb_std)
-    non_cpb = np.concatenate([features['cub'], features['dinuc'], features['aa_freq'],
-                               features['bridge_dinuc'], features['adaptation'], features['zoonotic']], axis=-1)
-    non_cpb = normalize_bio(non_cpb, non_cpb_mean, non_cpb_std)
-
-    return {
-        'embeddings': embeddings, 'cpb_feats': cpb, 'non_cpb_feats': non_cpb,
-        'labels': labels, 'ids': ids, 'hosts': hosts,
-    }
-
-
-# Load an evaluation dataset from original metadata sources without correction.
-def load_dataset_from_meta_sources(emb_path, meta_sources, feature_cache_path,
-                                   cpb_mean, cpb_std, non_cpb_mean, non_cpb_std,
-                                   dataset_name="Dataset"):
-    """Load an evaluation dataset from original metadata sources without correction."""
-    print(f"\n  Loading {dataset_name}...")
-
-    if not os.path.exists(emb_path):
-        print(f"  [WARNING] Embedding file not found: {emb_path}")
-        return None
-
-    data = np.load(emb_path)
-    embeddings = data['embeddings']
-    ids = [str(s) for s in data['ids']]
-    print(f"  Loaded {len(ids)} embeddings from {emb_path}")
-
+    # Build label mapping from all meta sources
     id_to_label, id_to_host = {}, {}
     for meta_path, label_col, host_col, id_col in meta_sources:
-        if not os.path.exists(meta_path):
-            continue
+        if not os.path.exists(meta_path): continue
         meta = pd.read_csv(meta_path, sep='\t', skiprows=4, encoding='latin-1')
         if id_col and id_col in meta.columns:
             meta = meta.rename(columns={id_col: 'ID'})
         elif 'Accession' in meta.columns:
             meta = meta.rename(columns={'Accession': 'ID'})
-
         for _, row in meta.iterrows():
-            sid = str(row['ID']).strip()
-            if not sid or sid == 'nan':
-                continue
-
+            sid = str(row['ID'])
             if label_col and label_col in meta.columns:
                 lbl = row[label_col]
                 if pd.notna(lbl):
@@ -208,43 +156,26 @@ def load_dataset_from_meta_sources(emb_path, meta_sources, feature_cache_path,
                 is_human = 'human' in host or 'homo sapiens' in host
                 id_to_label[sid] = 1 if is_human else 0
                 id_to_label[sid.split('.')[0]] = 1 if is_human else 0
-
             if host_col and host_col in meta.columns:
-                host = str(row[host_col]).lower() if pd.notna(row[host_col]) else 'unknown'
+                host = str(row[host_col]).lower() if pd.notna(row[host_col]) else ''
                 id_to_host[sid] = host
                 id_to_host[sid.split('.')[0]] = host
 
-    matched_ids, matched_indices, labels, hosts = [], [], [], []
-    for i, sid in enumerate(ids):
-        lbl = id_to_label.get(sid)
-        if lbl is None:
-            lbl = id_to_label.get(sid.split('.')[0])
-        if lbl is None:
-            continue
+    labels, hosts = [], []
+    for sid in ids:
+        lbl = id_to_label.get(sid, id_to_label.get(sid.split('.')[0], 0))
         host = id_to_host.get(sid, id_to_host.get(sid.split('.')[0], 'unknown'))
-        matched_indices.append(i)
-        matched_ids.append(sid)
-        labels.append(int(lbl))
+        labels.append(lbl)
         hosts.append(host if host and host != 'nan' else 'unknown')
-
-    if not matched_indices:
-        print(f"  [WARNING] No IDs from {emb_path} matched metadata sources")
-        return None
-
-    embeddings = embeddings[matched_indices]
     labels = np.array(labels)
-    ids = matched_ids
 
-    print(f"  {dataset_name}: matched {len(labels)}/{len(data['ids'])} samples (Human: {int(labels.sum())})")
+    print(f"  {dataset_name}: {len(labels)} samples (Human: {int(labels.sum())})")
 
-    features = load_bio_features_by_ids(ids, feature_cache_path, dataset_name,
-                                        CPB_DIM, CUB_DIM, DINUC_DIM, AA_FREQ_DIM,
-                                        BRIDGE_DINUC_DIM, ADAPTATION_DIM, ZOONOTIC_DIM)
+    # Bio features
+    features = load_features_compat(ids, feature_cache_path, dataset_name)
     cpb = normalize_bio(features['cpb'], cpb_mean, cpb_std)
-    non_cpb = np.concatenate([
-        features['cub'], features['dinuc'], features['aa_freq'],
-        features['bridge_dinuc'], features['adaptation'], features['zoonotic']
-    ], axis=-1)
+    non_cpb = np.concatenate([features['cub'], features['dinuc'], features['aa_freq'],
+                               features['bridge_dinuc'], features['adaptation'], features['zoonotic']], axis=-1)
     non_cpb = normalize_bio(non_cpb, non_cpb_mean, non_cpb_std)
 
     return {
@@ -311,30 +242,33 @@ def main():
     print("\n[2] Loading future data...")
 
     # Meta sources: (path, label_col, host_col, id_col_rename)
-    # All Future uses corrected labels, while SARS/Influenza keep their original labels.
+    meta_sources_general = [
+        (DATA_PATH, None, 'Host', None),
+        (SARS_COV2_META_PATH, 'host_label', 'Host', 'Accession'),
+        (INFLUENZA_META_PATH, 'label', 'host', 'Accession'),
+    ]
 
 
-    # contains general future + SARS + Influenza embeddings
     future_feature_path = [
         os.path.join(NEW_FEATURE_CACHE_DIR, "future_features_with_ids.pkl"),
         os.path.join(NEW_FEATURE_CACHE_DIR, "sars_features_with_ids.pkl"),
         os.path.join(NEW_FEATURE_CACHE_DIR, "influenza_features_with_ids.pkl"),
     ]
     future_data = load_future_dataset(
-        FUTURE_EMB_PATH, DATA_PATH, future_feature_path,
+        FUTURE_EMB_PATH, meta_sources_general, future_feature_path,
         cpb_mean, cpb_std, non_cpb_mean, non_cpb_std, "All Future")
 
     # SARS-CoV-2 specific
     sars_feature_path = os.path.join(NEW_FEATURE_CACHE_DIR, "sars_features_with_ids.pkl")
     sars_meta_sources = [(SARS_COV2_META_PATH, 'host_label', 'Host', 'Accession')]
-    sars_data = load_dataset_from_meta_sources(
+    sars_data = load_future_dataset(
         SARS_EMB_PATH, sars_meta_sources, sars_feature_path,
         cpb_mean, cpb_std, non_cpb_mean, non_cpb_std, "SARS-CoV-2")
 
     # Influenza specific
     flu_feature_path = os.path.join(NEW_FEATURE_CACHE_DIR, "influenza_features_with_ids.pkl")
     flu_meta_sources = [(INFLUENZA_META_PATH, 'label', 'host', 'Accession')]
-    flu_data = load_dataset_from_meta_sources(
+    flu_data = load_future_dataset(
         INFLUENZA_EMB_PATH, flu_meta_sources, flu_feature_path,
         cpb_mean, cpb_std, non_cpb_mean, non_cpb_std, "Influenza")
 

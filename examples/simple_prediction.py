@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """
-Simple example: Predict host for a single viral sequence
+Simple example: Predict host for a single viral sequence.
+Raw features are z-score normalized with the training-set statistics stored in
+the checkpoint before inference.
 
 Usage:
     python examples/simple_prediction.py
@@ -14,12 +16,23 @@ sys.path.insert(0, str(Path(__file__).parents[1] / "src"))
 import numpy as np
 import torch
 from evhost.models import FusionClassifier
+from evhost.utils import normalize_bio
+
+NORM_STAT_KEYS = ("cpb_mean", "cpb_std", "non_cpb_mean", "non_cpb_std")
 
 
-def load_model(model_path: Path, device: str = "cpu") -> FusionClassifier:
-    """Load pre-trained EVHost model from checkpoint."""
+def load_model(model_path: Path, device: str = "cpu") -> tuple[FusionClassifier, dict]:
+    """Load pre-trained EVHost model and its bio-feature normalization statistics."""
     # PyTorch checkpoints are executable serialization; only load trusted files.
     checkpoint = torch.load(model_path, map_location=device, weights_only=False)
+
+    missing_stats = [key for key in NORM_STAT_KEYS if key not in checkpoint]
+    if missing_stats:
+        raise KeyError(
+            f"Checkpoint {model_path} does not contain the bio-feature "
+            f"normalization statistics required for inference "
+            f"(missing: {', '.join(missing_stats)})."
+        )
 
     model = FusionClassifier(
         d_evo=checkpoint.get("d_evo", 1920),
@@ -33,7 +46,7 @@ def load_model(model_path: Path, device: str = "cpu") -> FusionClassifier:
 
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
-    return model
+    return model, {key: checkpoint[key] for key in NORM_STAT_KEYS}
 
 
 def load_test_data(data_dir: Path):
@@ -71,7 +84,7 @@ def main():
         print("Please run: bash models/download_models.sh")
         return
 
-    model = load_model(model_path)
+    model, norm_stats = load_model(model_path)
     print("Model loaded successfully")
 
     # 2. Load test data
@@ -79,6 +92,12 @@ def main():
     data_dir = Path(__file__).parent.parent / "data"
     seq_id, embedding, cpb, non_cpb = load_test_data(data_dir)
     print(f"Loaded sequence: {seq_id}")
+
+    # z-score normalize raw bio features with the training-set statistics
+    # stored in the checkpoint (same semantics as training and the official
+    # prediction scripts).
+    cpb = normalize_bio(cpb, norm_stats["cpb_mean"], norm_stats["cpb_std"])
+    non_cpb = normalize_bio(non_cpb, norm_stats["non_cpb_mean"], norm_stats["non_cpb_std"])
 
     # 3. Predict
     print("\n[3/3] Making prediction...")

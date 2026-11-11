@@ -17,19 +17,10 @@ python examples/simple_prediction.py
 - Prints detailed prediction result with interpretation
 
 **Expected output:**
-```
-============================================================
-Prediction Result
-============================================================
-  Sequence ID:        MN908947
-  Human Probability:  0.9523
-  Predicted Host:     Human
-  Confidence:         High
-============================================================
-
-Interpretation:
-  -> Strong evidence for human host
-```
+Prints per-sequence human-infecting probabilities together with the predicted
+host (Human/Non-Human), a confidence level, and a plain-language
+interpretation. Raw features are z-score normalized with the training-set
+statistics stored in the checkpoint before inference.
 
 ---
 

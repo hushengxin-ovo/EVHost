@@ -156,6 +156,7 @@ python scripts/predict_host.py \
 - **Total sequences:** 116,100 viral genome records across 26 families (93,933 pre-2018 modeling records and 22,167 post-2018 prediction records).
 - **Labels:** 55,245 labeled-positive (`Homo sapiens` host records); 60,855 unlabeled (all other hosts).
 - **Observed positive fraction:** 47.6%; estimated true positive class prior π̂ = 0.62 (95% CI 0.59–0.65).
+- **Class prior estimation:** π̂ was pre-estimated with the Elkan–Noto method (logistic regression with 5-fold cross-validation, described in the paper's Supplementary Materials). The training scripts in this repository use the fixed value π̂ = 0.62; the prior-estimation code itself is not included in this repository.
 - **Split:** date-based — 66,849 records collected through 2014 for training, 27,084 records from 2015–2017 for model selection, and 22,167 post-2018 records for the held-out prediction set.
 - **Data redistribution:** the original training data is **not** redistributed with this checkpoint. Users must obtain it from the source databases per their respective licenses.
 

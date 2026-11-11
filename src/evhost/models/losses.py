@@ -20,7 +20,11 @@ def binary_ce_loss(
 
 
 def nnpu_loss(logits: torch.Tensor, labels: torch.Tensor, prior: float, beta: float = 0.0) -> torch.Tensor:
-    """Non-negative positive-unlabeled risk estimator."""
+    """Non-negative positive-unlabeled risk estimator (softplus surrogate).
+
+    Unused by training scripts; kept for reference. The published nnPU
+    experiments use the sigmoid-surrogate variant ``nnpu_probability_loss``.
+    """
     labels = labels.float()
     positive_mask = labels > 0.5
     unlabeled_mask = ~positive_mask

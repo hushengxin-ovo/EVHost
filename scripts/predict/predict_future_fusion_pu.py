@@ -93,6 +93,33 @@ CLASS_NAMES = ["Non-Human", "Human"]
 
 # ================= Data Loading =================
 
+# Load genomic features for the given IDs from one or more feature caches.
+def load_features_compat(seq_ids, feature_cache_path, dataset_name=""):
+    """Load bio features by sequence ID from one or more feature caches.
+
+    Adapts the legacy multi-cache call convention (seq_ids, cache_path(s),
+    dataset_name, dimension constants) to the packaged signature
+    ``evhost.utils.load_bio_features_by_ids(cache_path, seq_ids, verbose)``.
+    When several caches are given, a sample keeps the features from the first
+    cache in which it is found; unmatched samples stay zero-filled.
+    """
+    if not isinstance(feature_cache_path, (list, tuple)):
+        return load_bio_features_by_ids(feature_cache_path, seq_ids)
+
+    merged = None
+    for path in feature_cache_path:
+        loaded = load_bio_features_by_ids(path, seq_ids, verbose=False)
+        if merged is None:
+            merged = loaded
+            continue
+        for key, block in loaded.items():
+            unmatched = ~np.any(merged[key] != 0, axis=-1)
+            merged[key][unmatched] = block[unmatched]
+
+    print(f"  [FEATURES] {dataset_name}: merged features from {len(feature_cache_path)} caches")
+    return merged
+
+
 # Load future dataset.
 def load_future_dataset(emb_path, meta_sources, feature_cache_path,
                          cpb_mean, cpb_std, non_cpb_mean, non_cpb_std, dataset_name="Future"):
@@ -145,9 +172,7 @@ def load_future_dataset(emb_path, meta_sources, feature_cache_path,
     print(f"  {dataset_name}: {len(labels)} samples (Human: {int(labels.sum())})")
 
     # Bio features
-    features = load_bio_features_by_ids(ids, feature_cache_path, dataset_name,
-                                        CPB_DIM, CUB_DIM, DINUC_DIM, AA_FREQ_DIM,
-                                        BRIDGE_DINUC_DIM, ADAPTATION_DIM, ZOONOTIC_DIM)
+    features = load_features_compat(ids, feature_cache_path, dataset_name)
     cpb = normalize_bio(features['cpb'], cpb_mean, cpb_std)
     non_cpb = np.concatenate([features['cub'], features['dinuc'], features['aa_freq'],
                                features['bridge_dinuc'], features['adaptation'], features['zoonotic']], axis=-1)

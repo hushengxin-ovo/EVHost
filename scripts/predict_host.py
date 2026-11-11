@@ -3,6 +3,8 @@
 EVHost Host Prediction Script
 
 Simple command-line interface for predicting viral hosts from FASTA sequences.
+Raw features are z-score normalized with the training-set statistics stored in
+the checkpoint before inference.
 
 Usage:
     python scripts/predict_host.py --input sequences.fasta --embeddings your_embeddings.npz --features your_features.npz --output predictions.csv
@@ -31,7 +33,7 @@ if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
 from evhost.models import FusionClassifier
-from evhost.utils import get_config, read_fasta
+from evhost.utils import get_config, normalize_bio, read_fasta
 
 # Default paths
 CONFIG = get_config()
@@ -40,8 +42,11 @@ DEFAULT_EMBEDDINGS = Path(CONFIG["data_root"]) / "test_embeddings.npz"
 DEFAULT_FEATURES = Path(CONFIG["data_root"]) / "test_features.npz"
 
 
-def load_model(model_path: Path, device: str = "cpu") -> FusionClassifier:
-    """Load pre-trained EVHost model."""
+NORM_STAT_KEYS = ("cpb_mean", "cpb_std", "non_cpb_mean", "non_cpb_std")
+
+
+def load_model(model_path: Path, device: str = "cpu") -> tuple[FusionClassifier, dict]:
+    """Load pre-trained EVHost model and its bio-feature normalization statistics."""
     if not model_path.exists():
         raise FileNotFoundError(
             f"Model not found: {model_path}\n"
@@ -52,6 +57,17 @@ def load_model(model_path: Path, device: str = "cpu") -> FusionClassifier:
     print(f"[MODEL] Loading from {model_path}")
     # PyTorch checkpoints are executable serialization; only load trusted files.
     checkpoint = torch.load(model_path, map_location=device, weights_only=False)
+
+    missing_stats = [key for key in NORM_STAT_KEYS if key not in checkpoint]
+    if missing_stats:
+        raise KeyError(
+            f"Checkpoint {model_path} does not contain the bio-feature "
+            f"normalization statistics required for inference "
+            f"(missing: {', '.join(missing_stats)}). Raw features must be "
+            f"z-score normalized with the training-set statistics; please use "
+            f"a checkpoint saved by the EVHost training scripts."
+        )
+    norm_stats = {key: checkpoint[key] for key in NORM_STAT_KEYS}
 
     model = FusionClassifier(
         d_evo=checkpoint.get("d_evo", 1920),
@@ -66,7 +82,7 @@ def load_model(model_path: Path, device: str = "cpu") -> FusionClassifier:
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
     print(f"[MODEL] Loaded successfully")
-    return model
+    return model, norm_stats
 
 
 def load_embeddings_and_features(
@@ -276,7 +292,7 @@ Examples:
     print(f"[INPUT] Found {len(sequence_ids)} sequences")
 
     # Load model
-    model = load_model(args.model, args.device)
+    model, norm_stats = load_model(args.model, args.device)
 
     # Load embeddings and features
     embeddings, cpb_features, non_cpb_features, matched_ids = load_embeddings_and_features(
@@ -284,6 +300,12 @@ Examples:
         args.embeddings,
         args.features,
     )
+
+    # z-score normalize raw bio features with the training-set statistics
+    # stored in the checkpoint (same semantics as training and the official
+    # prediction scripts).
+    cpb_features = normalize_bio(cpb_features, norm_stats["cpb_mean"], norm_stats["cpb_std"])
+    non_cpb_features = normalize_bio(non_cpb_features, norm_stats["non_cpb_mean"], norm_stats["non_cpb_std"])
 
     # Run prediction
     print(f"\n[PREDICT] Running inference...")

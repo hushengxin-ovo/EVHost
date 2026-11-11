@@ -16,7 +16,7 @@ _SRC_DIR = os.path.join(_PROJECT_ROOT, "src")
 if _SRC_DIR not in sys.path:
     sys.path.insert(0, _SRC_DIR)
 
-from evhost.models import FusionClassifier, nnpu_loss as nnPU_loss
+from evhost.models import FusionClassifier, nnpu_probability_loss as nnPU_loss
 from evhost.utils import (
     get_config,
     set_seed,
@@ -262,7 +262,8 @@ def load_sars_data(cpb_mean, cpb_std, non_cpb_mean, non_cpb_std):
 
     # Bio features
     sars_feature_path = os.path.join(NEW_FEATURE_CACHE_DIR, "sars_features_with_ids.pkl")
-    sars_features = load_bio_features_by_ids([str(s) for s in ids], sars_feature_path, "SARS-CoV-2")
+    print(f"  [SARS] Loading bio features for SARS-CoV-2 from: {sars_feature_path}")
+    sars_features = load_bio_features_by_ids(sars_feature_path, [str(s) for s in ids])
     sars_cpb, sars_non_cpb = concat_bio_features(sars_features)
     sars_cpb_norm = normalize_bio(sars_cpb, cpb_mean, cpb_std)
     sars_non_cpb_norm = normalize_bio(sars_non_cpb, non_cpb_mean, non_cpb_std)
@@ -463,7 +464,8 @@ def main():
     print("="*60)
     all_ids = splits['train']['ids'] + splits['val']['ids'] + splits['test']['ids']
     past_feature_path = os.path.join(NEW_FEATURE_CACHE_DIR, "past_features_with_ids.pkl")
-    bio_features = load_bio_features_by_ids(all_ids, past_feature_path, "all_past")
+    print(f"  Loading bio features for all_past from: {past_feature_path}")
+    bio_features = load_bio_features_by_ids(past_feature_path, all_ids)
     cpb_all, non_cpb_all = concat_bio_features(bio_features)
 
     n_train = len(splits['train']['ids'])

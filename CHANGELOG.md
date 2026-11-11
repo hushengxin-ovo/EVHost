@@ -36,6 +36,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   positives are confirmed post-2018 emergences, negatives intersect the
   clear-negative pool with the external common-subset frame, and `--replicates`
   produces seeded metric replicates with summaries and an AUROC distribution plot.
+- `scripts/train/train_fusion_pu.py` now trains with the sigmoid-surrogate
+  case-control nnPU loss (`nnpu_probability_loss`), matching the paper and the
+  original experiments; the earlier softplus variant remains in
+  `src/evhost/models/losses.py` for reference only.
+- `scripts/train/train_fusion_binary.py` and
+  `scripts/predict/predict_future_fusion_binary.py` now read the BERT-infect
+  benchmark metadata (the same data as EVHost(PU)) instead of the corrected
+  VHDB tables, and use the original pipeline output-directory names
+  (`results_unified_fusion_with_biomlp_binary`,
+  `results_future_binary_fusion_unified_biomlp`).
+- `MODEL_CARD.md` notes that the positive class prior is pre-estimated with the
+  Elkan–Noto approach described in the paper supplement and fixed at 0.62 in
+  the repository scripts (the estimation code is not part of this repository).
 
 ### Fixed
 
@@ -47,6 +60,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Declared `openpyxl`, `scipy`, and `seaborn` in `requirements.txt` and `pyproject.toml`; several comparison scripts import them at module load, so a fresh install could not run those scripts before this change.
 - `scripts/analysis/find_mislabeled_negatives.py` now writes its CSVs under `EVHOST_OUTPUT_ROOT` instead of `EVHOST_DATA_ROOT`, matching the documented output convention.
+- Public inference entry points (`scripts/predict_host.py`,
+  `examples/simple_prediction.py`) now z-score the raw genomic features with
+  the training-set statistics stored in the checkpoint; previously they fed
+  unnormalized features to the model, so published probabilities were computed
+  from a mismatched feature distribution.
+- Adapted every `load_bio_features_by_ids` call site to the current
+  three-argument signature `(cache_path, seq_ids, verbose)`; the previous
+  argument order (IDs first, plus per-feature dimension constants) would raise
+  `TypeError` at runtime in the training and future-prediction scripts.
 - Updated the reported metrics in `README.md`, `MODEL_CARD.md`, and `models/README.md` to the paper's common comparable subset (22,167 records; 9,630 positives) and corrected the training-cohort counts, the split description, the figure reference, and the EVHost(BC) F1 ranking statement.
 - Documented the two bundled prediction tables accurately and added an "Analysis scripts and the common comparable subset" section to `data/README.md`.
 

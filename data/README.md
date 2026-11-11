@@ -125,8 +125,6 @@ variable takes precedence.
 | `000_supplementary_table_3.txt` | BERT-Infect influenza metadata | `bert_infect_dataset/` |
 | `000_supplementary_table_4.txt` | BERT-Infect SARS-CoV-2 metadata | `bert_infect_dataset/` |
 | `compare_models_results.xlsx` | BERT-Infect SARS-CoV-2 per-model score table (`compare_cov2_models.py`) | `bert_infect_dataset/` |
-| `corrected_all.tsv` | Virus-Host DB corrected training table | `corrected_dataset_vhdb/` |
-| `corrected_future.tsv` | Virus-Host DB corrected future table | `corrected_dataset_vhdb/` |
 | `virushostdb.tsv` | Virus-Host DB lookup table | `external/vhdb/` |
 | `past.fasta` | Past sequence input | `bert_infect_dataset/` |
 | `future.fasta` | Future sequence input | `bert_infect_dataset/` |
