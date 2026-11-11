@@ -44,6 +44,10 @@ OUTPUT_DIR = os.path.join(CONFIG["output_root"], "results_embedding_only")
 # Feature and model dimensions. These values must match the generated caches and checkpoints.
 HIDDEN_DIM = 1920
 # Training, splitting, and reproducibility settings.
+# Paper terminology: the model-selection window (2015-2017) is the union of the
+# `val` mask (2015-2016, validation loss and checkpoint selection) and the
+# `test` mask (2017 records, monitored only). The paper's post-2018 prediction
+# benchmark is evaluated by the separate prediction scripts.
 TRAIN_YEAR_END = 2014
 VAL_YEAR_START = 2015
 VAL_YEAR_END = 2016

@@ -54,6 +54,10 @@ NEW_FEATURE_CACHE_DIR = os.path.join(CONFIG["data_root"], "features")
 
 
 # Training, splitting, and reproducibility settings.
+# Paper terminology: the model-selection window (2015-2017) is the union of the
+# `val` mask (2015-2016, validation loss and checkpoint selection) and the
+# `test` mask (2017 records, monitored only). The paper's post-2018 prediction
+# benchmark is evaluated by the separate prediction scripts.
 TRAIN_YEAR_END = 2014
 VAL_YEAR_START = 2015
 VAL_YEAR_END = 2016
