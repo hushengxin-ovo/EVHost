@@ -40,12 +40,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   case-control nnPU loss (`nnpu_probability_loss`), matching the paper and the
   original experiments; the earlier softplus variant remains in
   `src/evhost/models/losses.py` for reference only.
-- `scripts/train/train_fusion_binary.py` and
-  `scripts/predict/predict_future_fusion_binary.py` now read the BERT-infect
-  benchmark metadata (the same data as EVHost(PU)) instead of the corrected
-  VHDB tables, and use the original pipeline output-directory names
-  (`results_unified_fusion_with_biomlp_binary`,
-  `results_future_binary_fusion_unified_biomlp`).
 - `MODEL_CARD.md` notes that the positive class prior is pre-estimated with the
   Elkan–Noto approach described in the paper supplement and fixed at 0.62 in
   the repository scripts (the estimation code is not part of this repository).

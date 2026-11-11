@@ -87,6 +87,11 @@ MAX_SEQ_LENGTH = 8192
 POOLING = "mean"
 DEVICE = "cuda:0"
 
+# Sliding-window settings for sequences longer than one context window.
+WINDOW_SIZE = 8192
+WINDOW_OVERLAP = 1024
+WINDOW_STRIDE = WINDOW_SIZE - WINDOW_OVERLAP
+
 
 REDUCTION_METHOD = "tsne"
 N_FAMILIES = 15
@@ -125,55 +130,102 @@ def read_fasta(fasta_path: str) -> List[Tuple[str, str]]:
     return sequences
 
 
+def _split_into_windows(seq: str, window_size: int, stride: int) -> List[str]:
+    """Split a long sequence into overlapping windows."""
+    n = len(seq)
+    if n <= window_size:
+        return [seq]
+    chunks = []
+    start = 0
+    while start < n:
+        end = min(start + window_size, n)
+        chunks.append(seq[start:end])
+        if end == n:
+            break
+        start += stride
+    return chunks
+
+
+@torch.no_grad()
+def _embed_chunk_official(evo2_model, chunk_seq: str, layer_name: str, pooling: str,
+                          device: str):
+    """Embed one chunk with the official Evo2 model and pool it. Returns None on failure."""
+    input_ids = torch.tensor(
+        evo2_model.tokenizer.tokenize(chunk_seq),
+        dtype=torch.int,
+    ).unsqueeze(0).to(device)
+
+    outputs, layer_embeddings = evo2_model(
+        input_ids,
+        return_embeddings=True,
+        layer_names=[layer_name]
+    )
+
+    if layer_name not in layer_embeddings:
+        return None
+    emb = layer_embeddings[layer_name]
+
+    if pooling == "last":
+        emb_pooled = emb[:, -1, :]
+    else:
+        emb_pooled = emb.mean(dim=1)
+
+    emb_np = emb_pooled.float().cpu().numpy().squeeze(0)
+    if not np.isfinite(emb_np).all():
+        return None
+    return emb_np
+
+
 # Extract embeddings official.
 @torch.no_grad()
 def extract_embeddings_official(
     evo2_model,
     sequences: List[Tuple[str, str]],
     layer_name: str = OFFICIAL_LAYER_NAME,
-    max_length: int = MAX_SEQ_LENGTH,
     pooling: str = POOLING,
     device: str = DEVICE,
+    window_size: int = WINDOW_SIZE,
+    window_overlap: int = WINDOW_OVERLAP,
 ) -> Tuple[np.ndarray, List[str]]:
-    """Extract embeddings official."""
+    """Extract embeddings with the official Evo2 model.
+
+    Sequences longer than window_size are split into overlapping windows
+    (window_overlap nt); window-level embeddings are averaged with equal weight.
+    """
+    stride = window_size - window_overlap
     embeddings = []
     ids = []
 
     for seq_id, seq in tqdm(sequences, desc="Extracting official embeddings"):
         try:
-            processed_seq = seq[:max_length].upper().replace("U", "T")
+            processed_seq = seq.upper().replace("U", "T")
             valid_chars = set('ACGTN')
             processed_seq = ''.join(c if c in valid_chars else 'N' for c in processed_seq)
 
             if len(processed_seq) < 4:
                 continue
 
-            input_ids = torch.tensor(
-                evo2_model.tokenizer.tokenize(processed_seq),
-                dtype=torch.int,
-            ).unsqueeze(0).to(device)
-
-            outputs, layer_embeddings = evo2_model(
-                input_ids,
-                return_embeddings=True,
-                layer_names=[layer_name]
-            )
-
-            if layer_name in layer_embeddings:
-                emb = layer_embeddings[layer_name]
-
-                if pooling == "mean":
-                    emb_pooled = emb.mean(dim=1)
-                elif pooling == "last":
-                    emb_pooled = emb[:, -1, :]
-                else:
-                    emb_pooled = emb.mean(dim=1)
-
-                emb_np = emb_pooled.float().cpu().numpy().squeeze(0)
-
-                if np.isfinite(emb_np).all():
+            if len(processed_seq) <= window_size:
+                emb_np = _embed_chunk_official(evo2_model, processed_seq, layer_name,
+                                               pooling, device)
+                if emb_np is not None:
                     embeddings.append(emb_np)
                     ids.append(seq_id)
+                continue
+
+            # Long sequences: sliding windows with equal-weight averaging.
+            chunk_embs = []
+            for chunk in _split_into_windows(processed_seq, window_size, stride):
+                if len(chunk) < 4:
+                    continue
+                emb_np = _embed_chunk_official(evo2_model, chunk, layer_name, pooling,
+                                               device)
+                if emb_np is not None:
+                    chunk_embs.append(emb_np)
+            if chunk_embs:
+                merged = np.mean(np.stack(chunk_embs, axis=0), axis=0)
+                embeddings.append(merged.astype(np.float32))
+                ids.append(seq_id)
 
         except Exception as e:
             print(f"[ERROR] {seq_id}: {e}")
@@ -667,7 +719,7 @@ def main():
                     if past_seqs:
                         emb, ids = extract_embeddings_official(
                             evo2_model=evo2_model, sequences=past_seqs,
-                            layer_name=OFFICIAL_LAYER_NAME, max_length=MAX_SEQ_LENGTH,
+                            layer_name=OFFICIAL_LAYER_NAME,
                             pooling=POOLING, device=DEVICE,
                         )
                         if emb.size > 0:
@@ -687,7 +739,7 @@ def main():
                 if future_seqs:
                     emb, ids = extract_embeddings_official(
                         evo2_model=evo2_model, sequences=future_seqs,
-                        layer_name=OFFICIAL_LAYER_NAME, max_length=MAX_SEQ_LENGTH,
+                        layer_name=OFFICIAL_LAYER_NAME,
                         pooling=POOLING, device=DEVICE,
                     )
                     if emb.size > 0:

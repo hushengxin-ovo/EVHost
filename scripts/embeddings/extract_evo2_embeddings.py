@@ -195,7 +195,7 @@ def _split_into_windows(seq: str, window_size: int, stride: int) -> List[str]:
 
 @torch.no_grad()
 def extract_embeddings(embedder: BioNeMoEvo2Embedder, sequences: List[Tuple[str, str]],
-                       layer_name: str = LAYER_NAME, max_length: int = MAX_SEQ_LENGTH,
+                       layer_name: str = LAYER_NAME,
                        pooling: str = POOLING, hidden_dim: int = HIDDEN_DIM,
                        window_size: int = WINDOW_SIZE,
                        window_overlap: int = WINDOW_OVERLAP) -> Tuple[np.ndarray, List[str]]:
@@ -205,22 +205,15 @@ def extract_embeddings(embedder: BioNeMoEvo2Embedder, sequences: List[Tuple[str,
         raise ValueError("window_size must be at least 4")
     if window_overlap < 0 or window_overlap >= window_size:
         raise ValueError("window_overlap must be in the range [0, window_size)")
-    if max_length is not None and max_length < 4:
-        raise ValueError("max_length must be at least 4 when set")
-
-    if max_length:
-        window_size = min(window_size, max_length)
 
     stride = window_size - window_overlap
 
     embeddings = []
     ids = []
-    
+
     for seq_id, seq in tqdm(sequences, desc="Extracting"):
         try:
-            truncate_to = max_length if max_length else None
             processed_seq = seq.upper().replace("U", "T")
-            processed_seq = processed_seq[:truncate_to]
             valid_chars = set('ACGTN')
             processed_seq = ''.join(c if c in valid_chars else 'N' for c in processed_seq)
             
