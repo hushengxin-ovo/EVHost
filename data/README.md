@@ -31,11 +31,15 @@ redistributed.
   `pred`, `prob_human`, and `test_group`; the first 95 rows are the positive
   group and the remaining 100 are the negative controls. At a 0.5 threshold
   EVHost calls 24/100 negative controls positive and misses 10/95 positives.
-- **`post2018_species_table.csv`**: author-curated table of confirmed post-2018
-  human-emergence species groups (`Species_group`, per-group row and positive
+- **`post2018_species_table.csv`**: author-curated table of audited novel
+  human-infecting taxa (`Species_group`, per-group row and positive
   counts, member species names, `truly_post_2018`, and evidence notes); supplies
   the positives for `compare_post2018_positive_clear_negative_models.py` and the
-  ablation post-2018 panel.
+  ablation post-2018 panel. The positive groups are the 7 audited novel taxa of
+  Figure 3a, including two groups flagged `truly_post_2018 == no` that belong to
+  the Fig-3a novel set (Anellovirus CY subtype and Brazilian mammarenavirus), so
+  the consuming scripts select groups by `Species_group` name rather than by the
+  `truly_post_2018` flag.
 
 The NumPy archives are non-executable containers. EVHost loads them without
 pickle support; do not enable pickle loading for untrusted files.

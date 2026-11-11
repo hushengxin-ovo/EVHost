@@ -218,9 +218,9 @@ Taken from Figure 2d and Figure S3 of the paper: the post-2018 prediction set co
 
 Taken from Figure 3a of the paper: on a novel-taxon test set of 113 human-infecting sequences from taxa absent from the pre-2018 training data, EVHost correctly identified 101 (89.4%), spanning 6 of the 7 unseen taxa.
 
-### Curated post-2018 emerging-virus set
+### Curated novel-taxon set
 
-Taken from Figure 3b of the paper: a curated set of 109 human-infecting sequences from five viruses that emerged after 2018 (95 SARS-CoV-2, 10 Beiji nairovirus, 2 Human circovirus 1, 1 Langya virus, 1 Quebec polyomavirus) plus an equal number of clear-negative controls, resampled 100 times. EVHost achieved a false-negative rate of 11.0% and a mean false-positive rate of 28.5% ± 4.0% (mean ± s.d. across 100 samplings); comparator methods missed nearly all positives (false-negative rates 97.2%–100%), with mean false-positive rates ranging from 0.8% (zoonotic rank) to 48.4% (BERT-infect (ViBE)).
+Taken from Figure 3b of the paper: a curated set of 113 human-infecting sequences from all 7 curated novel taxa (95 SARS-CoV-2, 10 Beiji nairovirus, 3 Anellovirus CY, 2 Human circovirus 1, 1 Langya virus, 1 Brazilian mammarenavirus, 1 Quebec polyomavirus) plus an equal number of clear-negative controls, resampled 100 times. EVHost achieved a false-negative rate of 10.6% and a mean false-positive rate of 28.6% ± 3.8% (mean ± s.d. across 100 samplings); comparator methods missed nearly all positives (false-negative rates 95.6%–97.3%), with mean false-positive rates ranging from 0.8% (zoonotic rank) to 48.4% (BERT-infect (ViBE)).
 
 ### Family holdout
 
@@ -240,9 +240,9 @@ Taken from Figure 4b of the paper (per-class accuracy on the curated emerging-vi
 
 | Variant | Human-infecting accuracy | Negative-control accuracy |
 |---------|--------------------------|---------------------------|
-| Full model | 89.0% | 71.5% |
-| BioMLP-only | 94.5% | 64.8% |
-| Embedding-only | 10.1% | 77.2% |
+| Full model | 89.4% | 71.4% |
+| BioMLP-only | 94.7% | 64.8% |
+| Embedding-only | 13.3% | 77.2% |
 
 ### Permutation importance
 

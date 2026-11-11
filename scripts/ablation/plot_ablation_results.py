@@ -23,9 +23,11 @@ EVHOST_OUTPUT_ROOT; analysis-specific EVHOST_* variables take precedence):
     EVHost(BC) future predictions, used when present.
   - external/ablation/...: BioMLP-only and embedding-only prediction tables.
   - post2018_species_table.csv (bundled; override with
-    EVHOST_POST2018_SPECIES_TABLE): post-2018 emergence species table; rows
-    with truly_post_2018 == "yes" define the positive species groups and their
-    member species names.
+    EVHOST_POST2018_SPECIES_TABLE): post-2018 emergence species table; the
+    positive species groups are the seven audited Fig-3a novel taxa
+    (POST2018_EXPECTED_GROUPS, selected by Species_group membership rather
+    than the truly_post_2018 flag), and their member species names come from
+    species_names_in_group.
   - bert_infect_dataset/000_supplementary_table_2.txt and
     bert_infect_dataset/000_supplementary_table_4.txt: BERT-infect metadata
     used to attach species names to common-subset accessions.
@@ -177,8 +179,12 @@ def common_reference_ids():
     return ids
 
 
-# Post-2018 reference-set configuration. The species table lists the species
-# groups confirmed as genuinely novel post-2018 human infections; the
+# Post-2018 reference-set configuration. The positive species groups are the
+# audited novel taxa of Fig 3a (2026-11 decision: the curated Fig-3b set uses
+# all 7 novel taxa instead of only the literature-confirmed post-2018
+# emergences; Anellovirus CY subtype and Brazilian mammarenavirus are
+# annotated truly_post_2018 == "no" but belong to the audited novel set, so
+# selection filters on the Species_group names); the
 # candidates CSV is the deterministic clear-negative product of the post-2018
 # comparison workflow that also runs on the common subset.
 POST2018_OUTPUT_DIR = os.path.join(
@@ -201,8 +207,9 @@ POST2018_METADATA_PATHS = (
 POST2018_EXPECTED_GROUPS = {
     "SARS-CoV-2", "Beiji nairovirus", "Langya virus",
     "Human circovirus 1", "Quebec polyomavirus",
+    "Anellovirus CY subtype", "Brazilian mammarenavirus",
 }
-POST2018_EXPECTED_POSITIVES = 109  # 95 + 10 + 2 + 1 + 1
+POST2018_EXPECTED_POSITIVES = 113  # 95+10+1+3+2+1+1 by group
 POST2018_EXPECTED_POOL = 3459      # clear-negative candidates inside the common subset
 POST2018_BASE_SEED = 123
 POST2018_REPLICATE_SEED_BASE = 123 * 10000
@@ -213,16 +220,19 @@ _POST2018_COMMON_CACHE = None
 
 # Load post2018 species groups step used by this workflow.
 def load_post2018_species_groups():
-    """Confirmed post-2018 species groups and their member species names.
+    """Audited Fig-3a novel species groups and their member species names.
 
-    Reads the upstream post-2018 emergence table and keeps the rows flagged
-    ``truly_post_2018 == "yes"``. ``species_names_in_group`` is a semicolon
+    Reads the upstream post-2018 emergence table and keeps the rows whose
+    ``Species_group`` is one of the ``POST2018_EXPECTED_GROUPS`` names (all 7
+    audited novel taxa; two of them are flagged ``truly_post_2018 == "no"``
+    but belong to the audited novel set, so the flag is not used for
+    selection). ``species_names_in_group`` is a semicolon
     separated member list, so verified aliases (for example Human hepatitis
     circovirus rows merged into Human circovirus 1) are matched as members of
     their group instead of being dropped.
     """
     table = pd.read_csv(POST2018_SPECIES_TABLE_PATH)
-    yes = table[table["truly_post_2018"] == "yes"]
+    yes = table[table["Species_group"].isin(POST2018_EXPECTED_GROUPS)]
     groups = sorted(yes["Species_group"].tolist())
     member_map = {}
     for _, row in yes.iterrows():
@@ -230,13 +240,13 @@ def load_post2018_species_groups():
                    if m.strip() and m.strip().lower() != "nan"}
         members.add(row["Species_group"])
         member_map[row["Species_group"]] = members
-    print(f"[POST2018] truly_post_2018=='yes' groups from "
+    print(f"[POST2018] Fig-3a novel species groups from "
           f"{POST2018_SPECIES_TABLE_PATH}: {len(groups)}")
     for group in groups:
         print(f"    - {group}  (members: {sorted(member_map[group])})")
     missing = POST2018_EXPECTED_GROUPS - set(groups)
     if missing:
-        raise ValueError(f"Species table missing expected post-2018 groups: {missing}")
+        raise ValueError(f"Species table missing expected novel groups: {missing}")
     return groups, member_map
 
 
@@ -297,11 +307,11 @@ def build_post2018_common_frame():
 
 # Build post2018 positives step used by this workflow.
 def build_post2018_positives(common_df, groups, member_map):
-    """Confirmed post-2018 novel positives inside the common subset.
+    """Audited novel-taxon positives inside the common subset.
 
     Species names are attached through the accession/base-accession chain and
     matched against the union of group member names; the expected composition
-    (109 records across the five groups) is enforced so a drifting species
+    (113 records across the seven groups) is enforced so a drifting species
     table fails loudly instead of silently shrinking the positive set.
     """
     species_by_id = load_metadata_species_map()
@@ -317,7 +327,7 @@ def build_post2018_positives(common_df, groups, member_map):
     ].copy()
     positives["positive_species_group"] = species.loc[positives.index].map(member_lookup)
     print(f"\n[POST2018] novel positive samples: {len(positives)} "
-          f"(expected {POST2018_EXPECTED_POSITIVES} = 95+10+2+1+1)")
+          f"(expected {POST2018_EXPECTED_POSITIVES} = 95+10+1+3+2+1+1)")
     if len(positives) != POST2018_EXPECTED_POSITIVES:
         raise AssertionError(
             f"positive count {len(positives)} != expected {POST2018_EXPECTED_POSITIVES}")

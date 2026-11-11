@@ -3,7 +3,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Compare confirmed post-2018 emerging-virus positives against clear negatives.
+Compare curated novel-taxon positives against clear negatives.
 
 This script is the successor of the former
 ``compare_sarbecovirus_positive_clear_negative_models.py`` (replaced by this
@@ -11,14 +11,17 @@ file).  It differs from that legacy workflow in the source of the positive
 samples and in how the negative pool is intersected with the common
 comparable subset:
 
-  1. Positive samples: confirmed real-world post-2018 emergence species
-     groups, read from the upstream research table
-     ``post2018_species_table.csv`` (rows with ``truly_post_2018 == 'yes'``).
-     After the 2026-11 correction this is 5 groups (SARS-CoV-2, Beiji
-     nairovirus, Langya virus, Human circovirus 1, Quebec polyomavirus):
-     ``lungcat1`` is a TSPyV strain and ``Hupyv-zj-ibd1`` a JCPyV variant
-     (both removed), and Human hepatitis circovirus was merged into Human
-     circovirus 1 after sequence verification.
+  1. Positive samples: the audited novel taxa of Figure 3a, read from the
+     upstream research table ``post2018_species_table.csv`` (rows whose
+     ``Species_group`` is one of the ``FIGURE3A_GROUPS`` names).  After the
+     2026-11 decision the curated Figure-3b positive set uses all 7 audited
+     novel taxa (SARS-CoV-2, Beiji nairovirus, Langya virus, Human
+     circovirus 1, Quebec polyomavirus, Anellovirus CY subtype, Brazilian
+     mammarenavirus) instead of only the 5 literature-confirmed post-2018
+     emergences; the two additional taxa are annotated
+     ``truly_post_2018 == 'no'`` in the upstream table but belong to the
+     audited Fig-3a novel set, so group selection filters on the
+     ``Species_group`` names rather than on that column.
   2. Negative samples: the legacy clear-negative species definition (species
      with no human label anywhere in the BERT-infect metadata and no human
      host record in Virus-Host DB), intersected with the ``label == 0`` rows
@@ -28,8 +31,9 @@ comparable subset:
 
 Positive-sample lineage
 -----------------------
-The confirmed post-2018 species-group list is read directly from the upstream
-``post2018_species_table.csv`` (``truly_post_2018 == 'yes'``).  Group members
+The novel species-group list is read directly from the upstream
+``post2018_species_table.csv``: the seven ``FIGURE3A_GROUPS`` names are
+matched against its ``Species_group`` column.  Group members
 are expanded from the ``species_names_in_group`` column (semicolon separated)
 so that merged alias rows (Human hepatitis circovirus -> Human circovirus 1)
 are assigned to the correct group.  Species grouping follows the same
@@ -37,8 +41,10 @@ pipeline as the upstream post-2018 analysis: metadata (table 2 + table 4) are
 mapped by ``virus_ID``/``base_id`` to ``Species``, canonicalized
 (``canonical_species_name``, which collapses the Japanese encephalitis virus
 taxon alias), and collapsed with ``derive_species_group``.  The expected
-positive count is 109 (95 + 10 + 1 + 2 + 1); the script asserts the actual
-count.
+positive count is 113 = 95 SARS-CoV-2 + 10 Beiji nairovirus + 1 Langya virus
++ 3 Anellovirus CY subtype + 2 Human circovirus 1 (including the merged HHCV
+rows) + 1 Brazilian mammarenavirus + 1 Quebec polyomavirus; the script
+asserts the actual count.
 
 Negative samples
 ----------------
@@ -112,7 +118,8 @@ Under ``EVHOST_DATA_ROOT`` (default ``<repo>/data``; see ``data/README.md``):
   - ``post2018_species_table.csv`` (required, bundled; override with
     ``EVHOST_POST2018_SPECIES_TABLE``): post-2018 species table with
     ``Species_group``, ``species_names_in_group`` and ``truly_post_2018``
-    columns.
+    columns; the positive groups are the seven ``FIGURE3A_GROUPS`` names
+    (selected by ``Species_group`` membership, not by ``truly_post_2018``).
   - ``external/vhdb/virushostdb.tsv`` (optional, external): Virus-Host DB
     lookup table; when absent the clear-negative definition falls back to
     metadata only.
@@ -270,11 +277,19 @@ ALL_SCORE_COLUMNS = [
     "blast", "kNN", "BioMLP_Fusion", "BioMLP_Binary",
 ]
 
-EXPECTED_POSITIVE_GROUPS = {
+# 2026-11 decision: the curated Fig-3b positive set uses all 7 audited novel
+# taxa of Fig 3a (absent from the pre-2018 training data) instead of only the
+# 5 literature-confirmed post-2018 emergences.  Anellovirus CY subtype and
+# Brazilian mammarenavirus are annotated ``truly_post_2018 == 'no'`` in the
+# upstream table but belong to the audited Fig-3a novel set, so group
+# selection filters on these ``Species_group`` names rather than on that
+# column.
+FIGURE3A_GROUPS = {
     "SARS-CoV-2", "Beiji nairovirus", "Langya virus",
     "Human circovirus 1", "Quebec polyomavirus",
+    "Anellovirus CY subtype", "Brazilian mammarenavirus",
 }
-EXPECTED_POSITIVE_COUNT = 109  # 95+10+1+2 (HCirV-1 incl. merged HHCV) +1
+EXPECTED_POSITIVE_COUNT = 113  # 95+10+1+3+2+1+1 by group (see docstring)
 
 
 def _load_module(name: str, path: str):
@@ -695,9 +710,12 @@ def metadata_only_clear_negative_candidates(metadata_df: pd.DataFrame) -> pd.Dat
 
 
 def load_truly_post2018_groups():
-    """Read the confirmed post-2018 emergence species groups (traceable lineage).
+    """Read the audited Fig-3a novel species groups (traceable lineage).
 
-    Returns ``(groups, member_map)``: ``member_map`` maps each group to the
+    Returns ``(groups, member_map)``: groups are the table rows whose
+    ``Species_group`` is one of the ``FIGURE3A_GROUPS`` names (all 7 audited
+    novel taxa, including the two annotated ``truly_post_2018 == 'no'``), and
+    ``member_map`` maps each group to the
     set of member species names expanded from ``species_names_in_group``
     (semicolon separated) plus the group name itself, so that alias rows
     merged after sequence verification (Human hepatitis circovirus ->
@@ -705,7 +723,7 @@ def load_truly_post2018_groups():
     matching.
     """
     table = pd.read_csv(SPECIES_TABLE_CSV)
-    yes = table[table["truly_post_2018"] == "yes"]
+    yes = table[table["Species_group"].isin(FIGURE3A_GROUPS)]
     groups = sorted(yes["Species_group"].tolist())
     member_map = {}
     for _, row in yes.iterrows():
@@ -713,12 +731,12 @@ def load_truly_post2018_groups():
                    if m.strip() and m.strip().lower() != "nan"}
         members.add(row["Species_group"])
         member_map[row["Species_group"]] = members
-    print(f"[POSITIVE] truly_post_2018=='yes' groups from {SPECIES_TABLE_CSV}: {len(groups)}")
+    print(f"[POSITIVE] Fig-3a novel species groups from {SPECIES_TABLE_CSV}: {len(groups)}")
     for group in groups:
         print(f"    - {group}  (members: {sorted(member_map[group])})")
-    missing = EXPECTED_POSITIVE_GROUPS - set(groups)
+    missing = FIGURE3A_GROUPS - set(groups)
     if missing:
-        raise ValueError(f"Species table missing expected post-2018 groups: {missing}")
+        raise ValueError(f"Species table missing expected novel groups: {missing}")
     return groups, member_map
 
 
@@ -783,7 +801,7 @@ def load_post2018_positive_pool(common_df: pd.DataFrame, groups: list,
     positives["test_group"] = "post2018_novel_positive"
     positives["positive_species_group"] = positives["Species_canon"].map(sp2group)
     print(f"\n[POSITIVE] Post-2018 novel positive samples: {len(positives)} "
-          f"(expected {EXPECTED_POSITIVE_COUNT} = 95+10+1+2+1)")
+          f"(expected {EXPECTED_POSITIVE_COUNT} = 95+10+1+3+2+1+1)")
     if len(positives) != EXPECTED_POSITIVE_COUNT:
         raise AssertionError(
             f"positive count {len(positives)} != expected {EXPECTED_POSITIVE_COUNT}")
@@ -1643,26 +1661,12 @@ def main() -> None:
     cov2.create_results_table(results, os.path.join(OUTPUT_DIR, "comparison_results.csv"))
 
     # FPR/FNR are counted directly from the score columns (precision cannot
-    # be inverted to FP when TP = 0), then merged into comparison_results.csv
-    # and cross-checked against the manually verified R = 1 reference values.
+    # be inverted to FP when TP = 0) and merged into comparison_results.csv.
+    # The former R = 1 reference-value cross-check was dropped together with
+    # the literature-confirmed-only positive set: those manually verified
+    # values are obsolete for the current 7-taxon curated set.
     rates = compute_fpr_fnr(test_df, model_columns)
     augment_results_table_with_rates(rates)
-    expected_r1 = {  # reference values verified on the 109/109 evaluation set
-        "BioMLP_Fusion": (0.3211, 0.1101), "kNN": (0.0367, 0.9908),
-        "blast": (0.0550, 0.9725), "deepac": (0.0550, 1.0000),
-        "zoonotic_rank": (0.0183, 1.0000), "vibe": (0.4954, 0.9817),
-        "dnabert": (0.0275, 1.0000),
-    }
-    print("\n[CHECK] R=1 FPR/FNR vs reference values:")
-    for col in model_columns:
-        fpr_r, fnr_r = expected_r1[col]
-        ok = (abs(rates[col]["fpr"] - fpr_r) < 5e-5
-              and abs(rates[col]["fnr"] - fnr_r) < 5e-5)
-        print(f"  {cov2.MODEL_MAPPING.get(col, col):22s} "
-              f"FPR={rates[col]['fpr']:.4f} (ref {fpr_r})  "
-              f"FNR={rates[col]['fnr']:.4f} (ref {fnr_r})  {'OK' if ok else 'MISMATCH'}")
-        if not ok:
-            raise AssertionError(f"{col} FPR/FNR mismatch vs reference")
 
     compare_with_sarbecovirus(results, model_columns)
 

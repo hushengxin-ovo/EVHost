@@ -43,6 +43,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `MODEL_CARD.md` notes that the positive class prior is pre-estimated with the
   Elkan–Noto approach described in the paper supplement and fixed at 0.62 in
   the repository scripts (the estimation code is not part of this repository).
+- The positive set of `scripts/analysis/compare_post2018_positive_clear_negative_models.py`
+  and the post-2018 panel of `scripts/ablation/plot_ablation_results.py` now uses all
+  7 audited novel taxa of Figure 3a (113 positives) instead of the 5
+  literature-confirmed post-2018 groups (109 positives); the 100 seeded
+  resamplings are unchanged. `MODEL_CARD.md` numbers were updated to match the
+  paper (false-negative rate 10.6%, mean false-positive rate 28.6% ± 3.8%, and
+  the Figure 4b per-class accuracies).
 
 ### Fixed
 
