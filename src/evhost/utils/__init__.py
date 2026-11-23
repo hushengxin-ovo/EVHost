@@ -1,7 +1,11 @@
 """Shared utility functions for EVHost scripts."""
 
 from .config import get_config
-from .data_loading import extract_year_from_date, load_embeddings_and_labels
+from .data_loading import (
+    extract_year_from_date,
+    load_embeddings_and_labels,
+    read_metadata_table,
+)
 from .datasets import FusionDataset
 from .evaluation import evaluate, find_optimal_threshold
 from .features import (
@@ -30,5 +34,6 @@ __all__ = [
     "predict_with_model",
     "print_host_table",
     "read_fasta",
+    "read_metadata_table",
     "set_seed",
 ]

@@ -6,7 +6,7 @@
 
 Compare all future data prediction results across different models
 Compares our EVHost model with baseline models (BERT-infect, DeePac_vir, zoonotic rank)
-and traditional methods (BLAST, kNN)
+and traditional methods (BLASTN, kNN)
 Figures generated:
   - metrics_comparison_auc.png/.pdf
   - metrics_comparison_f1.png/.pdf
@@ -42,7 +42,6 @@ if _SRC_DIR not in sys.path:
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
-import seaborn as sns
 from matplotlib.font_manager import FontProperties
 from matplotlib.transforms import offset_copy
 from sklearn.metrics import (
@@ -80,7 +79,7 @@ MODEL_MAPPING = {
     'vibe': 'BERT-infect VIBE',
     'deepac': 'DeePac_vir',
     'zoonotic_rank': 'zoonotic rank',
-    'blast': 'BLAST',
+    'blast': 'BLASTN',
     'kNN': 'kNN',
     'BioMLP_Fusion': 'EVHost (PU)',
     'BioMLP_Binary': 'EVHost (Binary)',

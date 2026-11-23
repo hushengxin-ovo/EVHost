@@ -178,7 +178,7 @@ The released checkpoint stores the dimensions needed to construct the fusion cla
 
 The implementation is [`src/evhost/models/fusion.py`](src/evhost/models/fusion.py). The model reduces the Evo2 embedding, compresses CPB features, encodes the biological features, and fuses both branches into a host-probability logit.
 
-The values below come from the paper's post-2018 held-out prediction set, using host-isolate labels as the reference. All eight models are evaluated on the same common comparable subset of 22,167 records for which every compared model produced a prediction. EVHost(PU) is the positive-unlabeled model; EVHost(BC) is the binary-cross-entropy variant.
+The values below come from the paper's post-2018 held-out prediction set, using host-isolate labels as the reference. All eight models are evaluated on the same common comparable subset of 22,167 records for which every compared model produced a prediction. EVHost (PU) is the positive-unlabeled model; EVHost (BC) is the binary-cross-entropy variant.
 
 | Model | F1 | Recall | Precision | ROC-AUC |
 | --- | ---: | ---: | ---: | ---: |
@@ -188,7 +188,7 @@ The values below come from the paper's post-2018 held-out prediction set, using 
 | BERT-infect (ViBE) | 0.838 | 0.941 | 0.755 | 0.916 |
 | DeePaC-vir | 0.759 | 0.717 | 0.807 | 0.883 |
 | Zoonotic rank | 0.874 | 0.844 | 0.906 | 0.953 |
-| BLAST | 0.847 | 0.938 | 0.772 | 0.879 |
+| BLASTN | 0.847 | 0.938 | 0.772 | 0.879 |
 | kNN | 0.895 | 0.935 | 0.859 | 0.958 |
 
 These are research results for the stated evaluation set. See [MODEL_CARD.md](MODEL_CARD.md) for the full evaluation context and limitations.
@@ -224,7 +224,7 @@ If you use EVHost, cite the work listed in [CITATION.md](CITATION.md):
 }
 ```
 
-EVHost is released under the [MIT License](LICENSE). Upstream resources include [Evo2](https://github.com/ArcInstitute/evo2), NCBI Virus, Virus-Host DB, and the BERT-Infect dataset authors.
+EVHost is released under the [MIT License](LICENSE). Upstream resources include [Evo2](https://github.com/ArcInstitute/evo2), NCBI Virus, Virus-Host DB, and the BERT-infect dataset authors.
 
 ## Support and contact
 

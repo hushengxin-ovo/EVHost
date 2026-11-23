@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- `data/sars_cov_2_predictions.csv` now contains EVHost(PU) scores for the legacy
+- `data/sars_cov_2_predictions.csv` now contains EVHost (PU) scores for the legacy
   single-sample, SARS-CoV-2-only subset (95 positives + 100 clear-negative
   controls) instead of the earlier 205-record table; this is not the Figure 3b
   benchmark (113 positives from 7 taxa plus an equal number of negatives, 100
@@ -19,7 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   de-duplicated. Documentation was updated accordingly.
 - Bundled `data/all_future_predictions.csv` is now the complete 17-column
   common-subset frame (metadata, labels, six baseline score columns from the
-  BERT-Infect supplementary comparison table, and the EVHost
+  BERT-infect supplementary comparison table, and the EVHost
   `BioMLP_Fusion`/`BioMLP_Binary` score columns), replacing the earlier
   five-column result table; `data/post2018_species_table.csv` is now bundled;
   the related `compare_post2018*` and ablation scripts default to these bundled
@@ -73,7 +73,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   three-argument signature `(cache_path, seq_ids, verbose)`; the previous
   argument order (IDs first, plus per-feature dimension constants) would raise
   `TypeError` at runtime in the training and future-prediction scripts.
-- Updated the reported metrics in `README.md`, `MODEL_CARD.md`, and `models/README.md` to the paper's common comparable subset (22,167 records; 9,630 positives) and corrected the training-cohort counts, the split description, the figure reference, and the EVHost(BC) F1 ranking statement.
+- Updated the reported metrics in `README.md`, `MODEL_CARD.md`, and `models/README.md` to the paper's common comparable subset (22,167 records; 9,630 positives) and corrected the training-cohort counts, the split description, the figure reference, and the EVHost (BC) F1 ranking statement.
 - Documented the two bundled prediction tables accurately and added an "Analysis scripts and the common comparable subset" section to `data/README.md`.
 
 ## [0.1.0] - 2026-11-06

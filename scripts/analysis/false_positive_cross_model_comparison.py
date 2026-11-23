@@ -58,7 +58,6 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 plt.rcParams["pdf.fonttype"] = 42
 plt.rcParams["ps.fonttype"] = 42
-import matplotlib.patches as mpatches
 from matplotlib.font_manager import FontProperties
 from matplotlib.ticker import MaxNLocator
 from matplotlib.transforms import offset_copy
@@ -113,7 +112,7 @@ LATIN_SUFFIXES = (
 MODEL_COLUMNS = ['dnabert', 'vibe', 'deepac', 'zoonotic_rank', 'blast', 'kNN', 'BioMLP_Fusion']
 MODEL_MAPPING = {
     'dnabert': 'BERT-infect DNABERT', 'vibe': 'BERT-infect VIBE', 'deepac': 'DeePac_vir',
-    'zoonotic_rank': 'zoonotic rank', 'blast': 'BLAST', 'kNN': 'kNN',
+    'zoonotic_rank': 'zoonotic rank', 'blast': 'BLASTN', 'kNN': 'kNN',
     'BioMLP_Fusion': 'EVHost',
 }
 

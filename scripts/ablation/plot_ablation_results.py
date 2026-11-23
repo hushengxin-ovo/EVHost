@@ -17,10 +17,10 @@ EVHOST_OUTPUT_ROOT; analysis-specific EVHOST_* variables take precedence):
   - bert_infect_dataset/all_future_data_compare.xlsx
     (EVHOST_ALL_FUTURE_EXCEL): BERT-infect comparison workbook.
   - results_future_pu_meanpool_fusion_biomlp/all_future_predictions.csv
-    (EVHOST_ALL_FUTURE_PU_RESULTS): EVHost(PU) future predictions; also the
+    (EVHOST_ALL_FUTURE_PU_RESULTS): EVHost (PU) future predictions; also the
     source of the BioMLP_Fusion scores on the post-2018 reference set.
   - results_future_binary_fusion_unified_biomlp/all_future_predictions.csv:
-    EVHost(BC) future predictions, used when present.
+    EVHost (BC) future predictions, used when present.
   - external/ablation/...: BioMLP-only and embedding-only prediction tables.
   - post2018_species_table.csv (bundled; override with
     EVHOST_POST2018_SPECIES_TABLE): post-2018 emergence species table; the
@@ -86,7 +86,6 @@ from evhost.plotting import (
     setup_publication_style,
     get_style_constants,
     ABLATION_COLORS,
-    ERROR_CATEGORY_COLORS,
     style_axis,
     annotate_bars,
 )
@@ -655,7 +654,7 @@ def build_post2018_reference(positives, negatives):
     """Reference table for one draw: fixed positives plus sampled negatives.
 
     ``compare_label`` is the evaluation ground truth (1 = post-2018 novel
-    positive, 0 = clear negative); ``BioMLP_Fusion`` carries the EVHost(PU)
+    positive, 0 = clear negative); ``BioMLP_Fusion`` carries the EVHost (PU)
     score from the common subset so the fusion model is scored on exactly the
     reference rows.
     """

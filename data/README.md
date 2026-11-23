@@ -22,11 +22,11 @@ redistributed.
   `zoonotic_rank`, `blast`, `kNN`, `BioMLP_Fusion`, `BioMLP_Binary`, and
   `_match_src`. Of the eight score columns, the six baseline scores (`dnabert`,
   `vibe`, `deepac`, `zoonotic_rank`, `blast`, `kNN`) are taken from the published
-  BERT-Infect supplementary comparison table, while `BioMLP_Fusion` and
+  BERT-infect supplementary comparison table, while `BioMLP_Fusion` and
   `BioMLP_Binary` are this project's outputs. This bundled frame supersedes the
   earlier five-column EVHost-only result table; the unfiltered candidate pool
   remains external (see *External analysis data* below).
-- **`sars_cov_2_predictions.csv`**: EVHost(PU) predictions for the legacy
+- **`sars_cov_2_predictions.csv`**: EVHost (PU) predictions for the legacy
   single-sample SARS-CoV-2-only subset: 95 human-isolated SARS-CoV-2 sequences
   and 100 clear-negative future records. Columns are `ID`, `true_label`,
   `pred`, `prob_human`, and `test_group`; the first 95 rows are the positive
@@ -131,11 +131,11 @@ variable takes precedence.
 
 | Filename | Use | Suggested location under `EVHOST_DATA_ROOT` |
 | --- | --- | --- |
-| `all_future_data_compare.xlsx` | BERT-Infect supplementary comparison table | `bert_infect_dataset/` |
-| `000_supplementary_table_2.txt` | BERT-Infect main metadata | `bert_infect_dataset/` |
-| `000_supplementary_table_3.txt` | BERT-Infect influenza metadata | `bert_infect_dataset/` |
-| `000_supplementary_table_4.txt` | BERT-Infect SARS-CoV-2 metadata | `bert_infect_dataset/` |
-| `compare_models_results.xlsx` | BERT-Infect SARS-CoV-2 per-model score table (`compare_cov2_models.py`) | `bert_infect_dataset/` |
+| `all_future_data_compare.xlsx` | BERT-infect supplementary comparison table | `bert_infect_dataset/` |
+| `000_supplementary_table_2.txt` | BERT-infect main metadata | `bert_infect_dataset/` |
+| `000_supplementary_table_3.txt` | BERT-infect influenza metadata | `bert_infect_dataset/` |
+| `000_supplementary_table_4.txt` | BERT-infect SARS-CoV-2 metadata | `bert_infect_dataset/` |
+| `compare_models_results.xlsx` | BERT-infect SARS-CoV-2 per-model score table (`compare_cov2_models.py`) | `bert_infect_dataset/` |
 | `virushostdb.tsv` | Virus-Host DB lookup table | `external/vhdb/` |
 | `past.fasta` | Past sequence input | `bert_infect_dataset/` |
 | `future.fasta` | Future sequence input | `bert_infect_dataset/` |

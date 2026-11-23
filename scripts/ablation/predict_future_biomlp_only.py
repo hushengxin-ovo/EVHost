@@ -31,7 +31,6 @@ import torch
 import numpy as np
 import pandas as pd
 import pickle
-from pathlib import Path
 from typing import Dict, Optional
 from sklearn.metrics import (
     accuracy_score, recall_score, f1_score, roc_auc_score,

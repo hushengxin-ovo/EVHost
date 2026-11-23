@@ -142,11 +142,6 @@ HUMAN_TRNA_COPY = {
 }
 
 
-print("Loading script... Feature extraction functions will be defined next.")
-
-
-
-
 # Normalize RNA/DNA input and keep canonical DNA bases only.
 def clean_sequence(sequence: str) -> str:
     """Normalize RNA/DNA input and keep canonical DNA bases only."""
@@ -401,9 +396,6 @@ def compute_at_skew(sequence: str) -> float:
     return (a_count - t_count) / total if total > 0 else 0.0
 
 
-print("Feature extraction functions loaded.")
-
-
 # Build host-adaptation features such as CAI, GC, skew, and codon bias metrics.
 def extract_adaptation_features(sequence: str) -> np.ndarray:
     """Build host-adaptation features such as CAI, GC, skew, and codon bias metrics."""
@@ -540,11 +532,6 @@ def extract_all_features(sequence: str) -> Dict[str, np.ndarray]:
     }
 
 
-print("All feature extraction functions ready.")
-
-
-
-
 # Load metadata and derive sequence labels and collection years.
 def load_metadata() -> pd.DataFrame:
     """Load metadata and derive sequence labels and collection years."""
@@ -588,7 +575,7 @@ def load_metadata() -> pd.DataFrame:
                     return year
                 elif len(date_str) == 4 and date_str.isdigit():
                     return int(date_str)
-            except:
+            except Exception:
                 return None
             return None
         df['year'] = df['Collection_Date'].apply(extract_year)
@@ -733,11 +720,6 @@ def load_sars_or_influenza(fasta_dir: str, meta_path: str,
         print(f"  [INFO] This is normal - FASTA may not contain all sequences from metadata")
     
     return sequences, ids
-
-
-print("Data loading functions ready.")
-
-
 
 
 # Extract all genomic feature groups for a batch of sequences.
@@ -918,11 +900,11 @@ def extract_sars_features():
                 print(f"  [CACHE] FASTA contains {fasta_count} sequences")
 
                 if cached_count == fasta_count:
-                    print(f"  [CACHE] ✓ Cache matches FASTA (both have {cached_count} sequences)")
+                    print(f"  [CACHE] [OK] Cache matches FASTA (both have {cached_count} sequences)")
                     print(f"  [CACHE] Using cached features (delete cache file to re-extract)")
                     return cached_features
                 else:
-                    print(f"  [CACHE] ✗ Cache mismatch: cached={cached_count}, FASTA={fasta_count}")
+                    print(f"  [CACHE] [FAIL] Cache mismatch: cached={cached_count}, FASTA={fasta_count}")
                     print(f"  [INFO] Will re-extract features")
             else:
                 print(f"  [CACHE] Using cached features (delete cache file to re-extract)")
@@ -982,11 +964,11 @@ def extract_influenza_features():
                 print(f"  [CACHE] FASTA contains {fasta_count} sequences")
 
                 if cached_count == fasta_count:
-                    print(f"  [CACHE] ✓ Cache matches FASTA (both have {cached_count} sequences)")
+                    print(f"  [CACHE] [OK] Cache matches FASTA (both have {cached_count} sequences)")
                     print(f"  [CACHE] Using cached features (delete cache file to re-extract)")
                     return cached_features
                 else:
-                    print(f"  [CACHE] ✗ Cache mismatch: cached={cached_count}, FASTA={fasta_count}")
+                    print(f"  [CACHE] [FAIL] Cache mismatch: cached={cached_count}, FASTA={fasta_count}")
                     print(f"  [INFO] Will re-extract features")
             else:
                 print(f"  [CACHE] Using cached features (delete cache file to re-extract)")
@@ -1013,11 +995,6 @@ def extract_influenza_features():
     save_features(features_dict, output_path, "Influenza")
 
     return features_dict
-
-
-print("Feature extraction and saving functions ready.")
-
-
 
 
 # Run the workflow for this script.
@@ -1093,9 +1070,9 @@ def main():
     for name, feats in results.items():
         if feats is not None:
             n_samples = len(feats['ids'])
-            print(f"  {name.upper()}: ✓ {n_samples} samples")
+            print(f"  {name.upper()}: [OK] {n_samples} samples")
         else:
-            print(f"  {name.upper()}: ✗ Failed")
+            print(f"  {name.upper()}: [FAIL] Failed")
     
     print("\n" + "="*60)
     print("Feature extraction completed!")

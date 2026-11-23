@@ -53,7 +53,7 @@ MODEL_MAPPING = {
     'vibe': 'BERT-infect VIBE',
     'deepac': 'DeePac_vir',
     'zoonotic_rank': 'zoonotic rank',
-    'blast': 'BLAST',
+    'blast': 'BLASTN',
     'kNN': 'kNN',
     'BioMLP_Fusion': 'EVHost',
     'BioMLP_Binary': 'EVHost (Binary)',

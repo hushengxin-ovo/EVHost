@@ -2,8 +2,102 @@
 
 from __future__ import annotations
 
+import os
+from itertools import islice
+
 import numpy as np
 import pandas as pd
+
+# Number of leading lines inspected when guessing a metadata file's layout.
+_SNIFF_LINES = 12
+_CANDIDATE_DELIMITERS = ("\t", ",")
+_MAX_HEADER_FIELD_LEN = 40
+
+
+def _looks_like_header(fields: list[str]) -> bool:
+    """Return True if the split fields look like column names rather than prose."""
+    if len(fields) < 2:
+        return False
+    if any(not field for field in fields):
+        return False
+    if len(set(fields)) != len(fields):
+        return False
+    for field in fields:
+        if len(field) > _MAX_HEADER_FIELD_LEN:
+            return False
+        if any(char.isspace() for char in field):
+            return False
+        if field.endswith("."):
+            return False
+    return True
+
+
+def _detect_metadata_layout(metadata_path: str | os.PathLike) -> tuple[str, int]:
+    """Guess the delimiter and the number of leading description rows.
+
+    Supplementary tables usually start with a few free-text description rows
+    before the real header, while plain CSV exports start with the header.
+    The header is located by looking for a line whose fields are short, unique
+    and free of whitespace, and whose field count matches the following line.
+    """
+    try:
+        with open(metadata_path, "r", encoding="utf-8", errors="replace") as handle:
+            lines = [line.rstrip("\r\n") for line in islice(handle, _SNIFF_LINES)]
+    except OSError:
+        return ("\t", 0)
+    lines = [line for line in lines if line.strip()]
+
+    best: tuple[int, int, str] | None = None
+    for sep in _CANDIDATE_DELIMITERS:
+        for index, line in enumerate(lines):
+            fields = [field.strip() for field in line.split(sep)]
+            if not _looks_like_header(fields):
+                continue
+            if index + 1 < len(lines):
+                next_fields = lines[index + 1].split(sep)
+                if len(next_fields) != len(fields):
+                    continue
+            candidate = (index, -len(fields), sep)
+            if best is None or candidate < best:
+                best = candidate
+            break
+
+    if best is None:
+        return ("\t", 0)
+    return (best[2], best[0])
+
+
+def _detect_encoding(metadata_path: str | os.PathLike) -> str:
+    """Return "utf-8" when the file decodes cleanly, otherwise "latin-1"."""
+    with open(metadata_path, "rb") as handle:
+        head = handle.read(65536)
+    try:
+        head.decode("utf-8")
+    except UnicodeDecodeError:
+        return "latin-1"
+    return "utf-8"
+
+
+def read_metadata_table(
+    metadata_path: str | os.PathLike,
+    sep: str | None = None,
+    skiprows: int | None = None,
+    encoding: str | None = None,
+) -> pd.DataFrame:
+    """Read a metadata table, auto-detecting its delimiter and header offset.
+
+    Files with the header on the first line (e.g. ``data/test_metadata.csv``)
+    are read with zero skipped rows, while supplementary tables that start with
+    description rows keep those rows skipped. Passing ``sep`` or ``skiprows``
+    explicitly overrides the detected value.
+    """
+    detected_sep, detected_skiprows = _detect_metadata_layout(metadata_path)
+    sep = detected_sep if sep is None else sep
+    skiprows = detected_skiprows if skiprows is None else skiprows
+    encoding = _detect_encoding(metadata_path) if encoding is None else encoding
+    return pd.read_csv(
+        metadata_path, sep=sep, skiprows=skiprows, encoding=encoding, low_memory=False
+    )
 
 
 def extract_year_from_date(date_str: str | float) -> int | None:
@@ -48,8 +142,14 @@ def load_embeddings_and_labels(
     val_year_end: int,
     dataset_filter: str | None = "past",
     verbose: bool = True,
+    sep: str | None = None,
+    skiprows: int | None = None,
 ) -> dict:
-    """Load embeddings and labels, split by year ranges."""
+    """Load embeddings and labels, split by year ranges.
+
+    ``sep`` and ``skiprows`` are forwarded to :func:`read_metadata_table`; when
+    left as ``None`` both are detected from the metadata file itself.
+    """
     if verbose:
         print("\n" + "=" * 60)
         print("Loading embeddings and labels")
@@ -65,12 +165,7 @@ def load_embeddings_and_labels(
 
     if verbose:
         print(f"[2/3] Loading metadata from: {metadata_path}")
-    if metadata_path.endswith(".tsv"):
-        df = pd.read_csv(metadata_path, sep="\t", low_memory=False)
-    else:
-        df = pd.read_csv(
-            metadata_path, sep="\t", skiprows=4, encoding="latin-1", low_memory=False
-        )
+    df = read_metadata_table(metadata_path, sep=sep, skiprows=skiprows)
 
     if "Species" in df.columns:
         df["Species"] = df["Species"].astype(str).str.strip()

@@ -100,7 +100,7 @@ LEGEND_LABELS = {
     "vibe": "BERT-infect ViBE",
     "deepac": "DeePaC_vir",
     "zoonotic_rank": "zoonotic rank",
-    "blast": "BLAST",
+    "blast": "BLASTN",
     "knn": "kNN",
 }
 METHOD_COLORS = {

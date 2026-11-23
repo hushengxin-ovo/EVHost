@@ -31,9 +31,8 @@ import socket
 import torch
 import numpy as np
 from pathlib import Path
-from typing import List, Tuple, Dict
+from typing import List, Tuple
 from tqdm import tqdm
-from Bio import SeqIO
 
 from evhost.utils import read_fasta
 

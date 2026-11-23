@@ -49,20 +49,11 @@ os.environ["MKL_NUM_THREADS"] = "16"
 
 import torch
 import torch.nn as nn
-import torch.nn.functional as F
 import numpy as np
 import pandas as pd
 import gc
-import pickle
-import math
-from pathlib import Path
-from typing import List, Tuple, Dict, Optional
-from collections import Counter
-from tqdm import tqdm
-from sklearn.metrics import (
-    accuracy_score, recall_score, f1_score, roc_auc_score,
-    precision_score, classification_report, confusion_matrix
-)
+from typing import Tuple, Dict, Optional
+from sklearn.metrics import f1_score, roc_auc_score
 
 
 
@@ -194,7 +185,7 @@ def load_embeddings_and_labels():
                     return year
                 elif len(date_str) == 4 and date_str.isdigit():
                     return int(date_str)
-            except: return None
+            except Exception: return None
             return None
         df['year'] = df['Collection_Date'].apply(extract_year)
 

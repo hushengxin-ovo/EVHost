@@ -44,6 +44,13 @@ class FusionClassifier(nn.Module):
         cpb_dim: int = 256,
         cpb_compressed_dim: int = 64,
     ):
+        """Initialise the fusion classifier.
+
+        ``fusion_hidden`` is accepted for backward compatibility only. The
+        classification head has fixed dimensions (768 -> 256 -> 64 -> 1) and
+        this argument is currently ignored; changing the head layout would
+        break loading of the released checkpoints.
+        """
         super().__init__()
         self.evo_reducer = nn.Sequential(
             nn.LayerNorm(d_evo),

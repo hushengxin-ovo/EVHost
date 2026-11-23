@@ -30,10 +30,7 @@ if _SRC_DIR not in sys.path:
 import torch
 import numpy as np
 import pandas as pd
-import gc
-from pathlib import Path
 from typing import Tuple, Dict, Optional
-from tqdm import tqdm
 from sklearn.metrics import (
     roc_auc_score, f1_score, precision_score, recall_score,
     accuracy_score, confusion_matrix, roc_curve

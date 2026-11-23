@@ -22,7 +22,7 @@ EVHost builds upon several important works in viral genomics and deep learning:
 - **Evo2**: Brixi et al. (2026). "Genome modelling and design across all domains of life with Evo 2." *Nature* 652, 1349-1361. doi:10.1038/s41586-026-10176-5. (Preprint: bioRxiv 2025.02.18.638918, 2025.)
 
 ### Viral Host Prediction
-- **BERT-Infect**: Kawasaki, J., Suzuki, T., & Hamada, M. (2025). "Hidden challenges in evaluating spillover risk of zoonotic viruses using machine learning models." *Communications Medicine* 5, 187. doi:10.1038/s43856-025-00903-w.
+- **BERT-infect**: Kawasaki, J., Suzuki, T., & Hamada, M. (2025). "Hidden challenges in evaluating spillover risk of zoonotic viruses using machine learning models." *Communications Medicine* 5, 187. doi:10.1038/s43856-025-00903-w.
 - **DeePaC-vir**: Bartoszewicz, J. M., Seidel, A., & Renard, B. Y. (2021). "Interpretable detection of novel human viruses from genome sequencing data." *NAR Genomics and Bioinformatics* 3, lqab004. doi:10.1093/nargab/lqab004.
 
 ### Genomic Features
@@ -34,7 +34,7 @@ EVHost builds upon several important works in viral genomics and deep learning:
 We thank:
 - **Arc Institute** for developing and releasing the Evo2 model
 - **NCBI** for maintaining viral genome databases
-- **Contributors** to the BERT-Infect dataset
+- **Contributors** to the BERT-infect dataset
 - **Reviewers** for their valuable feedback
 
 ## Updates

@@ -167,7 +167,7 @@ python scripts/predict_host.py \
 
 ## Training Data
 
-- **Source corpora:** NCBI Virus + VHDB + BERT-Infect.
+- **Source corpora:** NCBI Virus + VHDB + BERT-infect.
 - **Total sequences:** 116,100 viral genome records across 26 families (93,933 pre-2018 modeling records and 22,167 post-2018 prediction records).
 - **Labels:** 55,245 labeled-positive (`Homo sapiens` host records); 60,855 unlabeled (all other hosts).
 - **Observed positive fraction:** 47.6%; estimated true positive class prior π̂ = 0.62 (95% CI 0.59–0.65).
@@ -181,7 +181,7 @@ python scripts/predict_host.py \
 - **Fusion head:** trained with AdamW, batch size 64, weight decay 5×10⁻³; the final checkpoint is the lowest-validation-loss model from the last 15 epochs (both variants).
 - **EVHost (PU) optimization:** 40 epochs; learning rates 3×10⁻⁵ (Evo2 projection) / 3×10⁻⁴ (BioMLP) / 1×10⁻⁴ (fusion head); weight decay 5×10⁻³ (1×10⁻² for the Evo2 projection layer); gradient clip 0.65; 3 epochs of linear warm-up followed by cosine annealing; dropout 0.35 (sequence branch), 0.30 (BioMLP), 0.40 (fusion head).
 - **EVHost (BC) optimization:** architecture-matched binary-cross-entropy variant trained for 100 epochs; learning rates 5×10⁻⁵ (Evo2 projection) / 3×10⁻⁴ (BioMLP) / 1×10⁻⁴ (fusion head); gradient clip 0.8; 5 epochs of linear warm-up followed by cosine annealing; dropout 0.40 (sequence branch), 0.30 (BioMLP), 0.45 (fusion head).
-- **Objective:** positive-unlabeled (PU) learning with `nnPU` correction (β = 0.1). An architecture-matched binary-cross-entropy variant (EVHost(BC)) is also trained for direct comparison with baselines.
+- **Objective:** positive-unlabeled (PU) learning with `nnPU` correction (β = 0.1). An architecture-matched binary-cross-entropy variant (EVHost (BC)) is also trained for direct comparison with baselines.
 - **Reproducibility:** see the [GitHub repository](https://github.com/hushengxin-ovo/EVHost) for training scripts under `scripts/train/`. This open release does not include training setup artifacts; recreate them locally as needed for reproduction.
 
 ## Biosafety & Backbone Release
@@ -218,12 +218,12 @@ Performance below is on the post-2018 held-out prediction set, using host-isolat
 | BERT-infect (ViBE) | 0.838 | 0.941 | 0.755 | 0.916 |
 | DeePaC-vir | 0.759 | 0.717 | 0.807 | 0.883 |
 | Zoonotic rank | 0.874 | 0.844 | 0.906 | 0.953 |
-| BLAST | 0.847 | 0.938 | 0.772 | 0.879 |
+| BLASTN | 0.847 | 0.938 | 0.772 | 0.879 |
 | kNN | 0.895 | 0.935 | 0.859 | 0.958 |
 
 **Notes:**
-- EVHost(PU) trades precision for recall by design. Many of its "false positives" under incomplete host-isolate labels map to species with independent human-host evidence in VHDB, so the precision value understates true performance.
-- EVHost(BC) attains a higher F1 than EVHost(PU) (0.887 versus 0.755) and ranks third among the eight compared models, showing that the fusion architecture remains competitive without PU learning.
+- EVHost (PU) trades precision for recall by design. Many of its "false positives" under incomplete host-isolate labels map to species with independent human-host evidence in VHDB, so the precision value understates true performance.
+- EVHost (BC) attains a higher F1 than EVHost (PU) (0.887 versus 0.755) and ranks third among the eight compared models, showing that the fusion architecture remains competitive without PU learning.
 
 ### Taxa-level detection
 
@@ -284,4 +284,4 @@ MIT — see the [LICENSE](LICENSE) file in the repository.
 
 - **Evo2** model by the Arc Institute.
 - **NCBI Virus** and **VHDB** for viral genome and host metadata.
-- **BERT-Infect** dataset authors.
+- **BERT-infect** dataset authors.

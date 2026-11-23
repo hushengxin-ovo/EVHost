@@ -202,7 +202,7 @@ MODEL_DISPLAY = {
     "vibe": "BERT-infect VIBE",
     "deepac": "DeePac_vir",
     "zoonotic_rank": "zoonotic rank",
-    "blast": "BLAST",
+    "blast": "BLASTN",
     "kNN": "kNN",
 }
 MODEL_PLOT_DISPLAY = dict(MODEL_DISPLAY)
@@ -1051,7 +1051,7 @@ def plot_species_model_recognition_heatmap(
     model_names = {
         "BioMLP_Fusion": "EVHost", "dnabert": "BERT-infect DNABERT",
         "vibe": "BERT-infect VIBE", "deepac": "DeePac_vir",
-        "zoonotic_rank": "zoonotic rank", "blast": "BLAST", "kNN": "kNN",
+        "zoonotic_rank": "zoonotic rank", "blast": "BLASTN", "kNN": "kNN",
     }
     required = ["Species", "model", "model_column", "n_positive_evaluable",
                 "n_recognized_positive_samples", "mean_prediction_probability"]

@@ -29,7 +29,6 @@ import torch
 import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score, f1_score, accuracy_score, precision_score, recall_score
-from tqdm import tqdm
 
 from evhost.models import EmbeddingClassifier, nnpu_probability_loss
 from evhost.utils import set_seed
@@ -91,7 +90,7 @@ def extract_year(date_str):
             return year
         elif len(date_str) == 4 and date_str.isdigit():
             return int(date_str)
-    except:
+    except Exception:
         return None
     return None
 

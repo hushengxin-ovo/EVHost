@@ -46,7 +46,7 @@ from sklearn.manifold import TSNE
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 from sklearn.cluster import KMeans
-from sklearn.metrics import adjusted_rand_score, normalized_mutual_info_score, silhouette_score, confusion_matrix
+from sklearn.metrics import adjusted_rand_score, normalized_mutual_info_score, silhouette_score
 from Bio import SeqIO
 from tqdm import tqdm
 

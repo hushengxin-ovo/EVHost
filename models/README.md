@@ -33,7 +33,7 @@ Post-2018 held-out prediction set, host-isolate labels as the reference (see
 | EVHost (BC) | 0.887 | 0.895 | 0.879 | 0.950 |
 
 ### Training Data
-- Source corpora: NCBI Virus + VHDB + BERT-Infect
+- Source corpora: NCBI Virus + VHDB + BERT-infect
 - Total: 116,100 viral genome records across 26 families
 - Date-based split: 66,849 records through 2014 for training, 27,084 records from 2015-2017 for model selection, and 22,167 post-2018 records for prediction
 

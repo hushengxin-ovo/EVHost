@@ -84,7 +84,7 @@ MODEL_LABELS = {
     "vibe": "BERT-infect VIBE",
     "deepac": "DeePaC_vir",
     "zoonotic_rank": "zoonotic rank",
-    "blast": "BLAST",
+    "blast": "BLASTN",
     "kNN": "kNN",
 }
 

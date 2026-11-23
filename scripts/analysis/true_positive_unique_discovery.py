@@ -90,14 +90,14 @@ os.makedirs(OUTPUT_DIR, exist_ok=True)
 
 # Evaluation thresholds and model display mappings used in comparison figures.
 THRESHOLD = 0.5
-MODEL_ORDER = ['EVHost', r'BERT-infect $_{\mathrm{DNABERT}}$', r'BERT-infect $_{\mathrm{VIBE}}$', 'DeePac_vir', 'zoonotic rank', 'BLAST', 'kNN']
+MODEL_ORDER = ['EVHost', r'BERT-infect $_{\mathrm{DNABERT}}$', r'BERT-infect $_{\mathrm{VIBE}}$', 'DeePac_vir', 'zoonotic rank', 'BLASTN', 'kNN']
 MODEL_DISPLAY_LABELS = {
     'EVHost': 'EVHost',
     r'BERT-infect $_{\mathrm{DNABERT}}$': 'BERT-infect DNABERT',
     r'BERT-infect $_{\mathrm{VIBE}}$': 'BERT-infect VIBE',
     'DeePac_vir': 'DeePac_vir',
     'zoonotic rank': 'zoonotic rank',
-    'BLAST': 'BLAST',
+    'BLASTN': 'BLASTN',
     'kNN': 'kNN',
 }
 # Publication figure style settings.
@@ -414,7 +414,7 @@ def compute_tp_species():
 
     baseline_cols = ['dnabert', 'vibe', 'deepac', 'zoonotic_rank', 'blast', 'kNN']
     col_map = {'dnabert': r'BERT-infect $_{\mathrm{DNABERT}}$', 'vibe': r'BERT-infect $_{\mathrm{VIBE}}$', 'deepac': 'DeePac_vir',
-               'zoonotic_rank': 'zoonotic rank', 'blast': 'BLAST', 'kNN': 'kNN'}
+               'zoonotic_rank': 'zoonotic rank', 'blast': 'BLASTN', 'kNN': 'kNN'}
 
     tp_species = {}
 
@@ -801,7 +801,7 @@ def build_evhost_unique_tp_detection_summary(unique_species, models):
         r'BERT-infect $_{\mathrm{VIBE}}$': 'vibe',
         'DeePac_vir': 'deepac',
         'zoonotic rank': 'zoonotic_rank',
-        'BLAST': 'blast',
+        'BLASTN': 'blast',
         'kNN': 'kNN',
     }
 
