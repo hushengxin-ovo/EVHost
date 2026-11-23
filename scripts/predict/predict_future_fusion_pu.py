@@ -186,9 +186,11 @@ def load_future_dataset(emb_path, meta_sources, feature_cache_path,
 
 # Evaluate and save step used by this workflow.
 def evaluate_and_save(model, data, device, dataset_name, output_dir, threshold=DEFAULT_THRESHOLD):
-    probs = predict_with_model(model, data['embeddings'], data['cpb_feats'], data['non_cpb_feats'], device, BATCH_SIZE)
+    probs = predict_with_model(model, data['embeddings'], data['cpb_feats'], data['non_cpb_feats'],
+                               batch_size=BATCH_SIZE, device=device)
     probs = np.nan_to_num(probs, nan=0.5)
-    evaluate(data['labels'], probs, threshold, dataset_name, CLASS_NAMES)
+    pred = (probs >= threshold).astype(int)
+    evaluate(data['labels'], pred, y_prob=probs, threshold=threshold, class_names=CLASS_NAMES)
     safe_name = dataset_name.lower().replace(' ', '_').replace('-', '_').replace('(', '').replace(')', '')
     plot_score_distribution(data['labels'], probs, f"{dataset_name} (MeanPool Fusion nnPU)",
                             os.path.join(output_dir, f"{safe_name}_score_distribution.png"), threshold)

@@ -32,7 +32,7 @@ pip install -r requirements.txt
 pip install -e .  # Install in editable mode
 ```
 
-### 2. Download Test Data
+### 2. Download the Model Checkpoint
 
 ```bash
 bash models/download_models.sh

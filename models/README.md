@@ -1,6 +1,6 @@
 # EVHost Models
 
-This directory contains pre-trained EVHost model checkpoints.
+This directory is the download target for the pre-trained EVHost model checkpoint; the repository ships it empty apart from `.gitkeep`.
 
 ## Download Models
 
@@ -56,6 +56,11 @@ model = FusionClassifier(
 model.load_state_dict(checkpoint["model_state_dict"])
 model.eval()
 ```
+
+The snippet above only loads the model. Before calling it, z-score the raw
+genomic features with the training-set statistics stored in the checkpoint
+(`cpb_mean`/`cpb_std` and `non_cpb_mean`/`non_cpb_std`); `examples/simple_prediction.py`
+shows a complete runnable prediction.
 
 ## Model Card
 

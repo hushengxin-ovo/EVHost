@@ -30,7 +30,7 @@ if _SRC_DIR not in sys.path:
 # 3. Save clustering metrics and comparison plots.
 
 
-os.environ["CUDA_VISIBLE_DEVICES"] = "1"
+os.environ.setdefault("CUDA_VISIBLE_DEVICES", "0")
 os.environ["OPENBLAS_NUM_THREADS"] = "16"
 os.environ["OMP_NUM_THREADS"] = "16"
 os.environ["MKL_NUM_THREADS"] = "16"

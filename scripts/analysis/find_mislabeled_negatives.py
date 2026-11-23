@@ -43,7 +43,7 @@ from evhost import common_subset
 
 # Input data, checkpoint, and output paths. Update these entries when using a new dataset.
 METADATA_PATH = (
-    os.path.join(CONFIG["data_root"], "external/bert_infect/000_supplementary_table_2.txt")
+    os.path.join(CONFIG["data_root"], "bert_infect_dataset/000_supplementary_table_2.txt")
 )
 VHDB_TSV = (
     os.path.join(CONFIG["data_root"], "external/vhdb/virushostdb.tsv")

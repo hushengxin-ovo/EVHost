@@ -63,7 +63,7 @@ from evhost.plotting import figure_size_from_cm_raw, save_figure_with_pdf
 
 # Input data, checkpoint, and output paths. Update these entries when using a new dataset.
 EXCEL_PATH = (
-    os.path.join(CONFIG["data_root"], "external/bert_infect/all_future_data_compare.xlsx")
+    os.path.join(CONFIG["data_root"], "bert_infect_dataset/all_future_data_compare.xlsx")
 )
 OUR_RESULTS_PATH = (
     os.path.join(CONFIG["data_root"], "external/predictions/all_future_predictions.csv")
@@ -75,13 +75,13 @@ OUR_FLU_PATH = (
     os.path.join(CONFIG["data_root"], "external/predictions/influenza_predictions.csv")
 )
 METADATA_PATH = (
-    os.path.join(CONFIG["data_root"], "external/bert_infect/000_supplementary_table_2.txt")
+    os.path.join(CONFIG["data_root"], "bert_infect_dataset/000_supplementary_table_2.txt")
 )
 SARS_META_PATH = (
-    os.path.join(CONFIG["data_root"], "external/bert_infect/000_supplementary_table_4.txt")
+    os.path.join(CONFIG["data_root"], "bert_infect_dataset/000_supplementary_table_4.txt")
 )
 FLU_META_PATH = (
-    os.path.join(CONFIG["data_root"], "external/bert_infect/000_supplementary_table_3.txt")
+    os.path.join(CONFIG["data_root"], "bert_infect_dataset/000_supplementary_table_3.txt")
 )
 OUTPUT_DIR = (
     os.path.join(CONFIG["data_root"], "compare_results/false_positive_analysis/tp_unique_discovery")

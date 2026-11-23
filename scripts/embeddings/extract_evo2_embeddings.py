@@ -20,7 +20,7 @@ CONFIG = get_config()
 # 3. Pool sequence embeddings and save per-family plus merged NPZ files.
 
 
-os.environ["CUDA_VISIBLE_DEVICES"] = "1"
+os.environ.setdefault("CUDA_VISIBLE_DEVICES", "0")
 os.environ["LOCAL_RANK"] = "0"
 os.environ["OPENBLAS_NUM_THREADS"] = "16"
 os.environ["OMP_NUM_THREADS"] = "16"

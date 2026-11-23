@@ -561,9 +561,15 @@ def main():
     model = model.to(device)
     y_train, y_val, y_test = splits['train']['labels'], splits['val']['labels'], splits['test']['labels']
 
-    train_pred, train_probs = predict_with_model(model, splits['train']['embeddings'], cpb_train, non_cpb_train, device, BATCH_SIZE)
-    val_pred, val_probs = predict_with_model(model, splits['val']['embeddings'], cpb_val, non_cpb_val, device, BATCH_SIZE)
-    test_pred, test_probs = predict_with_model(model, splits['test']['embeddings'], cpb_test, non_cpb_test, device, BATCH_SIZE)
+    train_probs = predict_with_model(model, splits['train']['embeddings'], cpb_train, non_cpb_train,
+                                     batch_size=BATCH_SIZE, device=device)
+    val_probs = predict_with_model(model, splits['val']['embeddings'], cpb_val, non_cpb_val,
+                                   batch_size=BATCH_SIZE, device=device)
+    test_probs = predict_with_model(model, splits['test']['embeddings'], cpb_test, non_cpb_test,
+                                    batch_size=BATCH_SIZE, device=device)
+    train_pred = (train_probs >= 0.5).astype(int)
+    val_pred = (val_probs >= 0.5).astype(int)
+    test_pred = (test_probs >= 0.5).astype(int)
 
     optimal_threshold, _ = find_optimal_threshold(y_val, val_probs)
     test_pred_opt = (test_probs >= optimal_threshold).astype(int)

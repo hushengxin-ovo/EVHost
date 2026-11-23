@@ -8,7 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- `data/sars_cov_2_predictions.csv` now contains EVHost(PU) scores for the curated 195-record sarbecovirus test set (95 positives + 100 clear-negative controls) instead of the earlier 205-record table; a `test_group` column replaces `Host`.
+- `data/sars_cov_2_predictions.csv` now contains EVHost(PU) scores for the legacy
+  single-sample, SARS-CoV-2-only subset (95 positives + 100 clear-negative
+  controls) instead of the earlier 205-record table; this is not the Figure 3b
+  benchmark (113 positives from 7 taxa plus an equal number of negatives, 100
+  samplings). A `test_group` column replaces `Host`.
 - `data/all_future_predictions.csv` now contains the common comparable subset
   (22,167 records; 9,630 positives) rather than the full 36,025-row candidate
   pool. Values are unchanged for the retained records; one duplicated accession was
@@ -21,19 +25,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the related `compare_post2018*` and ablation scripts default to these bundled
   files.
 - `scripts/ablation/plot_ablation_results.py`: the sarbecovirus recall panel was
-  replaced with a post-2018 per-class accuracy panel — positives are the five
-  confirmed post-2018 human-emergence species groups (109 samples from the
-  external `post2018_species_table.csv`), negatives are clear-negative
-  common-subset controls, and `--replicates` adds seeded resample summaries.
-  The all-future F1/AUC panel is unchanged; `ablation_post2018_per_class_accuracy*`
-  outputs replace `ablation_sars_class_recall*`.
+  replaced with a post-2018 per-class accuracy panel — positives are the audited
+  novel taxa of Figure 3a (see the positive-set entry below), negatives are
+  clear-negative common-subset controls, and `--replicates` adds seeded resample
+  summaries. The all-future F1/AUC panel is unchanged;
+  `ablation_post2018_per_class_accuracy*` outputs replace `ablation_sars_class_recall*`.
 - `scripts/analysis/novel_future_species_predictions.py` now computes
   novel-species statistics on the all-model common subset (8 score columns,
   degrading to 7 when the binary prediction table is absent) and emits
   `_common`-suffixed outputs including a redrawn species-recognition heatmap.
 - `scripts/analysis/compare_sarbecovirus_positive_clear_negative_models.py` was
   replaced by `scripts/analysis/compare_post2018_positive_clear_negative_models.py`:
-  positives are confirmed post-2018 emergences, negatives intersect the
+  positives are the audited novel taxa of Figure 3a, negatives intersect the
   clear-negative pool with the external common-subset frame, and `--replicates`
   produces seeded metric replicates with summaries and an AUROC distribution plot.
 - `scripts/train/train_fusion_pu.py` now trains with the sigmoid-surrogate
@@ -45,9 +48,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   the repository scripts (the estimation code is not part of this repository).
 - The positive set of `scripts/analysis/compare_post2018_positive_clear_negative_models.py`
   and the post-2018 panel of `scripts/ablation/plot_ablation_results.py` now uses all
-  7 audited novel taxa of Figure 3a (113 positives) instead of the 5
-  literature-confirmed post-2018 groups (109 positives); the 100 seeded
-  resamplings are unchanged. `MODEL_CARD.md` numbers were updated to match the
+  7 audited novel taxa of Figure 3a (113 positives) selected from the bundled
+  `data/post2018_species_table.csv`, replacing the earlier five-group subset; the
+  100 seeded resamplings are unchanged. `MODEL_CARD.md` numbers were updated to match the
   paper (false-negative rate 10.6%, mean false-positive rate 28.6% ± 3.8%, and
   the Figure 4b per-class accuracies).
 
@@ -89,4 +92,4 @@ Initial release.
 - Documentation set: `README.md`, `MODEL_CARD.md`, `CITATION.md`, `DATA_LICENSES.md`, `CONTRIBUTING.md`, and the `data/`, `models/`, and `examples/` READMEs.
 
 [Unreleased]: https://github.com/hushengxin-ovo/EVHost/compare/v0.1.0...HEAD
-[0.1.0]: Initial release
+[0.1.0]: https://github.com/hushengxin-ovo/EVHost/releases/tag/v0.1.0

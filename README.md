@@ -126,6 +126,8 @@ np.savez(
 
 The raw genomic feature groups total 403 dimensions. EVHost compresses the 256-dimensional CPB vector to 64 dimensions and combines it with the other 147 dimensions before the BioMLP branch. Feature extraction code is in [`scripts/features/extract_genomic_features.py`](scripts/features/extract_genomic_features.py). The bundled fixture is `data/test_features.npz`.
 
+That extraction script writes ID-keyed pickle caches (for example `future_features_with_ids.pkl`), not the `.npz` archive described above; the predictor reads `.npz`, and no bundled script converts the pickle caches, so assemble the `.npz` arrays yourself (for example with `numpy.savez`, as shown above) before running it.
+
 EVHost loads these archives without pickle support. Use input files from trusted sources and do not enable pickle loading for untrusted data.
 
 ## Generating Evo2 embeddings

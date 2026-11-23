@@ -33,11 +33,11 @@ Species annotation and novelty definition
 
 Inputs (locations under ``EVHOST_DATA_ROOT`` unless noted; see the
 "External analysis data" section of ``data/README.md``):
-    - ``external/bert_infect/000_supplementary_table_2.txt``: main metadata
+    - ``bert_infect_dataset/000_supplementary_table_2.txt``: main metadata
       with past/future splits (external, user-provided).
-    - ``external/bert_infect/000_supplementary_table_4.txt``: SARS-CoV-2
+    - ``bert_infect_dataset/000_supplementary_table_4.txt``: SARS-CoV-2
       metadata (external, user-provided).
-    - ``external/bert_infect/all_future_data_compare.xlsx``: BERT-infect
+    - ``bert_infect_dataset/all_future_data_compare.xlsx``: BERT-infect
       comparison workbook with baseline scores (external, user-provided;
       overridable with ``EVHOST_ALL_FUTURE_EXCEL``).
     - ``external/predictions/all_future_predictions.csv``: full EVHost (PU)
@@ -132,14 +132,14 @@ from evhost.plotting import figure_size_from_cm, save_figure_with_pdf
 
 # Input data, checkpoint, and output paths. Update these entries when using a new dataset.
 METADATA_PATH = (
-    os.path.join(CONFIG["data_root"], "external/bert_infect/000_supplementary_table_2.txt")
+    os.path.join(CONFIG["data_root"], "bert_infect_dataset/000_supplementary_table_2.txt")
 )
 SARS_META_PATH = (
-    os.path.join(CONFIG["data_root"], "external/bert_infect/000_supplementary_table_4.txt")
+    os.path.join(CONFIG["data_root"], "bert_infect_dataset/000_supplementary_table_4.txt")
 )
 EXCEL_PATH = os.environ.get(
     "EVHOST_ALL_FUTURE_EXCEL",
-    os.path.join(CONFIG["data_root"], "external/bert_infect/all_future_data_compare.xlsx"),
+    os.path.join(CONFIG["data_root"], "bert_infect_dataset/all_future_data_compare.xlsx"),
 )
 EVHOST_PREDICTION_PATH = (
     os.path.join(CONFIG["data_root"], "external/predictions/all_future_predictions.csv")

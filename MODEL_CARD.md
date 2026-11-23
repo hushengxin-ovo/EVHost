@@ -55,8 +55,10 @@ a trusted source.
 ### Loading and running inference
 
 ```python
+import numpy as np
 import torch
 from evhost.models import FusionClassifier
+from evhost.utils import normalize_bio
 
 # Only load checkpoints obtained from a trusted source.
 checkpoint = torch.load("models/evhost_best.pt", map_location="cpu", weights_only=False)
@@ -77,8 +79,21 @@ model.eval()
 # `non_cpb` is a 147-dim concatenated feature vector (CUB / dinuc / AA freq /
 # bridge-dinuc / adaptation / zoonotic). CPB is compressed to 64 dims inside the
 # model, giving a 211-dim BioMLP input.
+# The raw CPB and non-CPB features are z-scored with the training-set statistics
+# stored in the checkpoint (`cpb_mean`/`cpb_std`, `non_cpb_mean`/`non_cpb_std`).
+cpb = normalize_bio(np.asarray(cpb, dtype=np.float32), checkpoint["cpb_mean"], checkpoint["cpb_std"])
+non_cpb = normalize_bio(
+    np.asarray(non_cpb, dtype=np.float32),
+    checkpoint["non_cpb_mean"],
+    checkpoint["non_cpb_std"],
+)
+
+emb_t = torch.as_tensor(embedding, dtype=torch.float32).unsqueeze(0)
+cpb_t = torch.as_tensor(cpb, dtype=torch.float32).unsqueeze(0)
+non_cpb_t = torch.as_tensor(non_cpb, dtype=torch.float32).unsqueeze(0)
+
 with torch.no_grad():
-    logit = model(embedding, cpb, non_cpb)
+    logit = model(emb_t, cpb_t, non_cpb_t)
     probability = torch.sigmoid(logit).item()
 ```
 
@@ -212,7 +227,7 @@ Performance below is on the post-2018 held-out prediction set, using host-isolat
 
 ### Taxa-level detection
 
-Taken from Figure 2d and Figure S3 of the paper: the post-2018 prediction set contains 209 human-infecting taxa, of which EVHost detected 205 (98.1%), including 12 taxa identified by EVHost alone and missed by all compared methods. Among the 6,051 false-positive sequences, 1,249 (21%) from 86 taxa belong to species with documented human infections in VHDB.
+Taken from Figure 2d and Figure S3 of the paper: the post-2018 prediction set contains 209 human-infecting taxa, of which EVHost detected 205 (98.1%), including 12 taxa identified by EVHost alone and missed by all compared methods. Among the 6,051 false-positive sequences, 1,997 (33.0%) from 119 taxa belong to species with documented human infections in VHDB.
 
 ### Novel taxa
 
@@ -254,7 +269,7 @@ Taken from Figure 4c of the paper: permuting codon-pair bias produced the larges
 - **Taxonomic coverage.** Trained on 26 viral families; performance on families outside this set (e.g., bacteriophages, plant viruses) is unvalidated.
 - **Length dependence.** Evo2 embeddings are computed at 8,192-token context. Sequences longer than the context limit are split into overlapping windows (8,192 nt with 1,024-nt overlap) and aggregated by equal-weight averaging in the upstream embedding script, which may degrade performance for very long genomes.
 - **Temporal drift.** The post-2018 test set is used for headline metrics, but viral evolution outpaces any fixed model. Periodic re-evaluation is required.
-- **Confirmation bias from PU learning.** The PU-trained variant optimistically assumes the unlabeled set is mostly negative; for surveillance use, prefer the (BC) variant if false-positive cost is high.
+- **Label-incompleteness bias.** The PU-trained variant treats unlabeled records as a mixture that may still contain unrecognized human-infecting viruses, which raises recall but lowers precision when labels are incomplete. If false-positive cost is high, the (BC) variant is the more conservative choice.
 - **Backbone-induced embedding shift.** Because the public Evo2 1b is used by the bundled end-to-end pipeline rather than the viruses-fine-tuned backbone, downstream embeddings differ from the published setup. Absolute scores may shift by a few points; relative rankings should be preserved.
 
 ## How to Cite
