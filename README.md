@@ -8,7 +8,7 @@ EVHost is a research model for estimating whether a viral genome is likely to in
 
 This repository contains the fusion classifier, inference scripts, compact test inputs, training and analysis code. See [data/README.md](data/README.md) for bundled data formats and external analysis inputs.
 
-> **Release status:** EVHost is a 2026 pre-publication research release. See [MODEL_CARD.md](MODEL_CARD.md) for training data, evaluation details, intended use, limitations, and biosafety notes.
+> **Release status:** EVHost is a 2026 pre-publication research release. See the [Hugging Face Model Card](https://huggingface.co/Adorably/EVHost) for training data, evaluation details, intended use, limitations, and biosafety notes.
 
 ## Contents
 
@@ -191,7 +191,7 @@ The values below come from the paper's post-2018 held-out prediction set, using 
 | BLASTN | 0.847 | 0.938 | 0.772 | 0.879 |
 | kNN | 0.895 | 0.935 | 0.859 | 0.958 |
 
-These are research results for the stated evaluation set. See [MODEL_CARD.md](MODEL_CARD.md) for the full evaluation context and limitations.
+These are research results for the stated evaluation set. See the [Hugging Face Model Card](https://huggingface.co/Adorably/EVHost) for the full evaluation context and limitations.
 
 ## Intended use and limitations
 
@@ -204,11 +204,11 @@ Known limitations include:
 - Public Evo2 1B embeddings may differ from the fine-tuned embeddings used for the paper.
 - A model score is a research signal, not definitive evidence of host range.
 
-For additional biosafety context, read [MODEL_CARD.md](MODEL_CARD.md).
+For additional biosafety context, read the [Hugging Face Model Card](https://huggingface.co/Adorably/EVHost).
 
 ## Contributing
 
-Bug reports, documentation improvements, and code contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request. Do not commit private datasets, checkpoints, generated outputs, or credentials.
+Bug reports, documentation improvements, and code contributions are welcome. Please describe your change clearly when opening an issue or pull request. Do not commit private datasets, checkpoints, generated outputs, or credentials.
 
 ## Citation and license
 

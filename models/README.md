@@ -25,7 +25,7 @@ Or download manually from [Hugging Face](https://huggingface.co/Adorably/EVHost)
 ### Performance
 
 Post-2018 held-out prediction set, host-isolate labels as the reference (see
-[MODEL_CARD.md](../MODEL_CARD.md) for the full evaluation context):
+[Hugging Face Model Card](https://huggingface.co/Adorably/EVHost) for the full evaluation context):
 
 | Model | F1 | Recall | Precision | ROC-AUC |
 | --- | ---: | ---: | ---: | ---: |
@@ -64,4 +64,4 @@ shows a complete runnable prediction.
 
 ## Model Card
 
-See the [Hugging Face Model Card](https://huggingface.co/Adorably/EVHost) for full details on training, evaluation, limitations, and intended use. A copy of the Model Card content also lives at [MODEL_CARD.md](../MODEL_CARD.md) in the repository root.
+See the [Hugging Face Model Card](https://huggingface.co/Adorably/EVHost) for full details on training, evaluation, limitations, and intended use.
