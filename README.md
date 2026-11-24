@@ -212,7 +212,7 @@ Bug reports, documentation improvements, and code contributions are welcome. Ple
 
 ## Citation and license
 
-If you use EVHost, cite the work listed in [CITATION.md](CITATION.md):
+If you use EVHost, cite the work below:
 
 ```bibtex
 @article{hu2026evhost,
@@ -226,7 +226,9 @@ If you use EVHost, cite the work listed in [CITATION.md](CITATION.md):
 
 EVHost is released under the [MIT License](LICENSE). Upstream resources include [Evo2](https://github.com/ArcInstitute/evo2), NCBI Virus, Virus-Host DB, and the BERT-infect dataset authors.
 
+Report security issues or sensitive findings privately to hushengxinovo@student.pumc.edu.cn rather than opening a public issue.
+
 ## Support and contact
 
 - **Bug reports and feature requests:** open an issue on [GitHub Issues](https://github.com/hushengxin-ovo/EVHost/issues).
-- **Citation, collaboration, and backbone-access inquiries:** hushengxinovo@student.pumc.edu.cn (see [CITATION.md](CITATION.md)).
+- **Citation, collaboration, and backbone-access inquiries:** hushengxinovo@student.pumc.edu.cn.

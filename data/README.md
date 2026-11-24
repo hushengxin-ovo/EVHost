@@ -176,8 +176,10 @@ scripts require additional upstream research dependencies.
 
 ## Data provenance and use
 
-External datasets remain subject to their original licenses and terms. See
-[DATA_LICENSES.md](../DATA_LICENSES.md) before redistributing any derived
-data. Do not commit private datasets, credentials, checkpoints, or generated
-analysis outputs.
+External datasets remain subject to their original licenses and terms. The
+bundled files here are author-curated for reproduction; the underlying NCBI
+sequences, Evo2 model and embeddings, BERT-infect comparison scores, and
+VHDB host labels remain subject to their respective source terms. Verify
+upstream terms before redistributing any derived data. Do not commit private
+datasets, credentials, checkpoints, or generated analysis outputs.
 
