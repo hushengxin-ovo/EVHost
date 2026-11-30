@@ -30,6 +30,8 @@ import requests
 REPO = Path(__file__).resolve().parents[1]
 TAG = "v0.1.0"
 ZENODO_API = "https://zenodo.org/api"
+# Published release (2026-11-30): DOI 10.5281/zenodo.24676201
+# If re-publishing a new version, adjust TAG and metadata accordingly.
 STATE_FILE = REPO / ".zenodo_deposit.json"
 
 

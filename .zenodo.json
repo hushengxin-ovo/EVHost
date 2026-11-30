@@ -2,11 +2,26 @@
   "title": "EVHost: Prediction of human-infecting viruses beyond known host associations",
   "description": "<p>EVHost is a research model for estimating whether a viral genome is likely to infect humans. It combines a 1,920-dimensional Evo2 sequence embedding with genomic features (codon usage, dinucleotide composition, codon-pair bias, amino-acid composition, host adaptation, zoonotic potential) through a fusion classifier trained with positive-unlabeled learning.</p><p>This deposit contains the source code, analysis scripts, configuration files, compact inference fixtures, curated result tables, and documentation accompanying the EVHost manuscript. The trained model checkpoint is distributed separately on Hugging Face (https://huggingface.co/Adorably/EVHost). Raw training sequences and the larger study-specific tables are not redistributed; external resources must be obtained from their original sources as described in the repository documentation.</p>",
   "creators": [
-    {"name": "Hu, Shengxin", "affiliation": "Institute of Pathogen Biology, Chinese Academy of Medical Sciences & Peking Union Medical College, Beijing, China"},
-    {"name": "Fu, Haoyi", "affiliation": "Beijing Institute of Genomics, Chinese Academy of Sciences (China National Center for Bioinformation), Beijing, China"},
-    {"name": "Ren, Lili", "affiliation": "Institute of Pathogen Biology, Chinese Academy of Medical Sciences & Peking Union Medical College, Beijing, China"},
-    {"name": "Wang, Jianwei", "affiliation": "Chinese Center for Disease Control and Prevention, Beijing, China"},
-    {"name": "Li, Mingkun", "affiliation": "Beijing Institute of Genomics, Chinese Academy of Sciences (China National Center for Bioinformation), Beijing, China"}
+    {
+      "name": "Hu, Shengxin",
+      "affiliation": "Institute of Pathogen Biology, Chinese Academy of Medical Sciences & Peking Union Medical College, Beijing, China"
+    },
+    {
+      "name": "Fu, Haoyi",
+      "affiliation": "Beijing Institute of Genomics, Chinese Academy of Sciences (China National Center for Bioinformation), Beijing, China"
+    },
+    {
+      "name": "Ren, Lili",
+      "affiliation": "Institute of Pathogen Biology, Chinese Academy of Medical Sciences & Peking Union Medical College, Beijing, China"
+    },
+    {
+      "name": "Wang, Jianwei",
+      "affiliation": "Chinese Center for Disease Control and Prevention, Beijing, China"
+    },
+    {
+      "name": "Li, Mingkun",
+      "affiliation": "Beijing Institute of Genomics, Chinese Academy of Sciences (China National Center for Bioinformation), Beijing, China"
+    }
   ],
   "license": "MIT",
   "upload_type": "software",
@@ -25,10 +40,5 @@
       "relation": "isSupplementTo",
       "scheme": "url"
     }
-  ],
-  "grants": [
-    {"funder": "National Key R&D Program of China", "number": "2024YFC2607900"},
-    {"funder": "National Natural Science Foundation of China", "number": "82221004"},
-    {"funder": "Strategic Priority Research Program of Chinese Academy of Sciences", "number": "XDA0460404"}
   ]
 }
